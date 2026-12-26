@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bingo musical</title>
+<meta name="description" content="Bingo con canciones: la música suena en el altavoz y el cartón está en tu móvil.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b2350">
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.svg"><link rel="manifest" href="manifest.json">
+<style>
+:root{--tinta:#1b2350;--tinta2:#27316b;--raya:#3b478c;--papel:#fbf5e6;--papel2:#efe5cb;--letra:#1d2247;--suave:#6a6a86;--claro:#c9cff0;--rotu:#e2315f;--sol:#ffc53d;--menta:#2fb78a;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--tinta);color:#fff;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
+#app{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));min-height:100dvh;display:flex;flex-direction:column;gap:14px}
+h1,h2,h3,p{margin:0}h2{font-size:20px;line-height:1.2}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;cursor:pointer;border-radius:12px;padding:12px 16px;font-weight:700;background:var(--tinta2);color:#fff;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--sol);outline-offset:2px}
+a{color:var(--sol)}
+.pri{background:var(--rotu)}.sol{background:var(--sol);color:var(--letra)}.linea{background:none;border:1.5px solid var(--raya)}
+.ancho{width:100%}.fila{display:flex;gap:10px;align-items:center}.fila>.crece{flex:1;min-width:0}
+.sub{color:var(--claro);font-size:14px}
+.papel{background:var(--papel);color:var(--letra);border-radius:16px;padding:16px}
+.papel .sub{color:var(--suave)}.papel a{color:#b01c46}
+.papel button.linea{color:var(--letra);border-color:#cfc3a3}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+input,textarea{width:100%;background:#fff;color:var(--letra);border:1.5px solid #cfc3a3;border-radius:10px;padding:12px;font-size:16px}
+textarea{min-height:300px;line-height:1.6;resize:vertical}
+.mal{color:#ffb3c4}.papel .mal{color:#b01c46}
+/* rótulo: las cinco bolas */
+.bolas{display:flex;gap:6px;justify-content:center}
+.bolas b{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:25px;font-weight:900;color:var(--letra);background:radial-gradient(circle at 50% 46%,#fff 0 46%,var(--c) 48%)}
+.portada{text-align:center;padding:26px 0 8px;display:grid;gap:12px}
+.portada h1{font-size:34px;letter-spacing:-.02em;line-height:1.05;text-wrap:balance}
+.cab{display:flex;align-items:center;gap:10px;min-height:44px}
+.cab h1{font-size:19px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cab button{padding:9px 13px}
+/* cartón */
+.carton{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;background:var(--papel2);padding:6px;border-radius:16px}
+.cas{position:relative;overflow:hidden;background:var(--papel);color:var(--letra);border-radius:9px;padding:5px 3px;min-height:clamp(84px,14.5dvh,122px);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px;font-weight:700;user-select:none;-webkit-user-select:none}
+.cas .t{font-size:calc(clamp(11.5px,3.45vw,15px)*var(--f,1));line-height:1.13;hyphens:auto;overflow-wrap:anywhere;position:relative;z-index:1}
+.cas .a{font-size:calc(clamp(9.5px,2.65vw,12px)*var(--h,1));line-height:1.12;font-weight:500;color:var(--suave);hyphens:auto;overflow-wrap:anywhere;position:relative;z-index:1}
+.cas.m .a{color:var(--letra)}
+.cas.m::before{content:"";position:absolute;width:88%;aspect-ratio:1;max-height:92%;border-radius:47% 53% 50% 50%/52% 48% 54% 46%;background:var(--rotu);opacity:.4;transform:rotate(var(--g)) scale(1);animation:sello .16s ease-out}
+.cas.no::before{background:#8b8b9c}
+.cas.si{box-shadow:inset 0 0 0 3px var(--menta)}
+@keyframes sello{from{transform:rotate(var(--g)) scale(1.5);opacity:0}}
+.cantar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cantar button{padding:17px 8px;font-size:20px;font-weight:900}
+.info{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.info b{font-size:22px;font-variant-numeric:tabular-nums}
+.aviso{background:var(--tinta2);border-radius:12px;padding:11px 14px;font-size:15px}
+.aviso.bien{background:#176b50}.aviso.ojo{background:#8b1f41}
+/* dirigir */
+.qr{display:grid;gap:10px;justify-items:center;text-align:center}
+.qr svg{width:min(66vw,270px);height:auto;display:block}
+.cod{font-size:38px;font-weight:900;letter-spacing:.14em;margin-right:-.14em;line-height:1}
+.gente{display:flex;flex-wrap:wrap;gap:8px}
+.gente span{background:var(--tinta2);border-radius:99px;padding:7px 14px;font-weight:600;display:flex;gap:8px;align-items:center;max-width:100%}
+.gente small{font-weight:500;color:var(--claro)}
+.gente .uno{background:var(--sol);color:var(--letra)}.gente .uno small{color:var(--letra)}
+.gente.mini{gap:6px}.gente.mini span{padding:4px 11px;font-size:14px;gap:6px}
+.gente button{padding:2px 6px;background:none;color:var(--claro);font-size:16px;margin-right:-8px}
+.pto{width:8px;height:8px;border-radius:50%;background:var(--menta);flex:none}.pto.off{background:#8b8fb0}
+.pega{position:sticky;top:0;z-index:5;background:var(--tinta);margin:0 -16px;padding:10px 16px;display:grid;gap:10px;border-bottom:1px solid var(--raya)}
+.ult{display:flex;align-items:center;gap:12px;background:var(--papel);color:var(--letra);border-radius:14px;padding:10px 12px}
+.ult .num{flex:none;width:44px;height:44px;border-radius:50%;background:var(--sol);display:grid;place-items:center;font-weight:900;font-size:19px;font-variant-numeric:tabular-nums}
+.ult .q{flex:1;min-width:0}.ult .q b,.ult .q span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ult .sub{color:var(--suave)}.ult button{padding:9px 12px;background:var(--papel2);color:var(--letra)}
+.can{display:grid;gap:6px}
+.can button{display:block;width:100%;text-align:left;background:var(--tinta2);padding:11px 14px;font-weight:700;line-height:1.25}
+.can button small{display:block;font-weight:500;color:var(--claro);font-size:14px}
+.can button.ya{opacity:.6;background:none;border:1px solid var(--raya)}
+details summary{cursor:pointer;font-weight:700;padding:8px 0}
+ol,ul{margin:0;padding-left:22px}li{margin:5px 0}
+.lista{display:grid;gap:10px}
+.lista h3{font-size:18px;line-height:1.25}
+#dlg{border:0;border-radius:18px;background:var(--papel);color:var(--letra);padding:20px;width:min(92vw,400px)}
+#dlg::backdrop{background:#0b1030b8}
+#dlg p{white-space:pre-line}
+#dlg .fila{margin-top:18px;justify-content:flex-end}#dlg .linea{color:var(--letra);border-color:#cfc3a3}
+#toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:var(--letra);padding:11px 18px;border-radius:12px;font-weight:600;box-shadow:0 6px 24px #0006;z-index:50;width:max-content;max-width:90vw;display:none}
+#toast.on{display:block}
+#fiesta{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:#1b2350e8;text-align:center;padding:20px}
+#fiesta.on{display:grid}
+#fiesta b{display:block;font-size:min(19vw,92px);font-weight:900;color:var(--sol);line-height:1;transform:rotate(-5deg);animation:entra .35s cubic-bezier(.2,1.5,.5,1)}
+#fiesta p{font-size:21px;margin-top:20px}
+@keyframes entra{from{transform:rotate(-14deg) scale(.3);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main id="app"><p class="sub">Cargando…</p></main>
+<dialog id="dlg"></dialog><div id="toast" role="status"></div><div id="fiesta"></div>
+<script src="supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV"></script>
+<script src="qr.js"></script>
+<script>
+'use strict';
+/* 🎵 Bingo musical. La música suena aparte (Spotify u otra); aquí van las listas, los cartones y la comprobación.
+   Las reglas están en Supabase (sql/bingo.sql): la página solo llama a las funciones bingo_*. */
+var LOCAL = location.hostname === 'localhost';     // pruebas en el ordenador: node pruebas/servidor.js
+var SB_URL = 'https://dpfmkwdoyoqyiiuvbubk.supabase.co', SB_KEY = 'sb_publishable_PXryF7wUWI9ppgXf6J8GCA_9AecWnkW';   // clave pública
+var SB = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'bingo-auth' } });
+var CAJA = LOCAL ? sessionStorage : localStorage;
+var LINEAS = [[0,1,2,3],[4,5,6,7],[8,9,10,11],[12,13,14,15],[0,4,8,12],[1,5,9,13],[2,6,10,14],[3,7,11,15],[0,5,10,15],[3,6,9,12]];
+var $ = function (i) { return document.getElementById(i); }, APP = $('app');
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var llano = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+var lee = function (k) { try { return JSON.parse(CAJA.getItem('bingo-' + k) || 'null'); } catch (e) { return null; } };
+var pon = function (k, v) { try { if (v == null) CAJA.removeItem('bingo-' + k); else CAJA.setItem('bingo-' + k, JSON.stringify(v)); } catch (e) {} };
+var nombres = function (a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1]; };
+
+async function rpc(fn, args) {
+  var r;
+  try {
+    if (LOCAL) r = await (await fetch('/rpc/' + fn, { method: 'POST', headers: { 'x-quien': lee('local') ? 'familia' : 'nadie' }, body: JSON.stringify(args || {}) })).json();
+    else r = await SB.rpc(fn, args || {});
+  } catch (e) { throw new Error('No hay conexión. Inténtalo otra vez'); }
+  if (r.error) {
+    var m = r.error.message || '';
+    if (/fetch|network/i.test(m)) m = 'No hay conexión. Inténtalo otra vez';
+    if (/JWT/i.test(m) || /permission denied/i.test(m)) m = 'Tu sesión ha caducado. Vuelve a entrar con Google';
+    throw new Error(m);
+  }
+  return r.data;
+}
+var tT; function toast(t) { $('toast').textContent = t; $('toast').className = 'on'; clearTimeout(tT); tT = setTimeout(function () { $('toast').className = ''; }, 3200); }
+function pregunta(txt, si, no) {
+  return new Promise(function (ok) {
+    var d = $('dlg'), v = false;
+    d.innerHTML = '<p>' + esc(txt) + '</p><div class="fila">' + (no === null ? '' : '<button class="linea" data-no>' + esc(no || 'Cancelar') + '</button>') + '<button class="pri" data-si>' + esc(si) + '</button></div>';
+    d.onclick = function (e) { if (e.target.closest('[data-si]')) { v = true; d.close(); } else if (e.target.closest('[data-no]')) d.close(); };
+    d.onclose = function () { ok(v); };
+    d.showModal();
+  });
+}
+function fiesta(t, quien) {
+  $('fiesta').innerHTML = '<div><b>' + esc(t) + '</b><p>' + esc(quien) + '</p></div>'; $('fiesta').className = 'on';
+  if (navigator.vibrate) navigator.vibrate([120, 70, 120, 70, 260]);
+  var q = function () { $('fiesta').className = ''; }; $('fiesta').onclick = q; clearTimeout(fiesta.t); fiesta.t = setTimeout(q, 3200);
+}
+/* Que no se apague la pantalla mientras se juega */
+var LUZ = null, QUIERO_LUZ = false;
+async function luz(si) {
+  QUIERO_LUZ = si;
+  try { if (si && !LUZ && navigator.wakeLock && !document.hidden) { LUZ = await navigator.wakeLock.request('screen'); LUZ.addEventListener('release', function () { LUZ = null; }); } else if (!si && LUZ) { LUZ.release(); LUZ = null; } } catch (e) {}
+}
+/* Avisos al momento entre los móviles: solo dicen «ha cambiado algo»; cada uno pregunta lo suyo. Además se mira cada pocos segundos por si un aviso se pierde */
+var CANAL = null, CANAL_ID = '', REFRESCA = null, RELOJ = null;
+function escucha(id, f) {
+  REFRESCA = f;
+  if (id === CANAL_ID) return;
+  calla(); REFRESCA = f; CANAL_ID = id;
+  var recibe = function () { if (REFRESCA) REFRESCA(); };
+  if (LOCAL) { CANAL = new BroadcastChannel('bingo:' + id); CANAL.onmessage = recibe; }
+  else CANAL = SB.channel('bingo:' + id).on('broadcast', { event: 'c' }, recibe).subscribe(function (s) { if (s === 'SUBSCRIBED') recibe(); });
+  RELOJ = setInterval(function () { if (!document.hidden) recibe(); }, 5000);
+}
+function calla() { clearInterval(RELOJ); if (CANAL) { if (LOCAL) CANAL.close(); else SB.removeChannel(CANAL); } CANAL = null; CANAL_ID = ''; REFRESCA = null; }
+function avisa() { if (!CANAL) return; if (LOCAL) CANAL.postMessage(1); else CANAL.send({ type: 'broadcast', event: 'c', payload: {} }); }
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (QUIERO_LUZ) luz(true); if (REFRESCA) REFRESCA(); } });
+window.addEventListener('online', function () { if (REFRESCA) REFRESCA(); });
+
+var BOLAS = '<div class="bolas" aria-hidden="true">' + [['B', '#e2315f'], ['I', '#ffc53d'], ['N', '#2fb78a'], ['G', '#5a8dff'], ['O', '#ff8a3d']].map(function (x) { return '<b style="--c:' + x[1] + '">' + x[0] + '</b>'; }).join('') + '</div>';
+var cab = function (t, atras) { return '<div class="cab">' + (atras ? '<button class="linea" data-ir="' + esc(atras) + '" aria-label="Volver">←</button>' : '') + '<h1>' + esc(t) + '</h1></div>'; };
+var error = function (e) { toast('⚠️ ' + (e.message || e)); };
+var VER = 0;                 // cada pantalla tiene su turno: lo que llega tarde de otra pantalla se ignora
+function pinta(h) { APP.innerHTML = h; }
+APP.addEventListener('click', function (e) { var b = e.target.closest('[data-ir]'); if (b) ir(b.dataset.ir); });
+function ir(h) { if (location.search) { history.pushState(null, '', location.pathname + h); ruta(); } else if (location.hash === h || (h === '#' && !location.hash)) ruta(); else location.hash = h; }
+
+/* ===================== Portada ===================== */
+function portada() {
+  var j = lee('jugador');
+  pinta('<div class="portada">' + BOLAS + '<h1>Bingo musical</h1><p class="sub">La música suena en el altavoz.<br>El cartón está en tu móvil.</p></div>' +
+    (j ? '<button class="sol ancho" id="bSigue">Volver a mi cartón (' + esc(j.nombre) + ')</button>' : '') +
+    '<form class="papel" id="fCod"><label for="iCod">Código de la partida</label><div class="fila"><input class="crece" id="iCod" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Por ejemplo, K7QMB" style="text-transform:uppercase;letter-spacing:.1em"><button class="pri">Entrar</button></div><p class="sub" style="margin-top:8px">O escanea con la cámara el QR de quien dirige.</p></form>' +
+    '<button class="linea ancho" data-ir="#listas">Dirigir una partida</button>');
+  $('fCod').onsubmit = function (e) { e.preventDefault(); var c = $('iCod').value.trim().toUpperCase(); if (c.length === 5) entra(c); else toast('El código tiene 5 letras o números'); };
+  if (j) $('bSigue').onclick = function () { history.pushState(null, '', '?p=' + j.codigo); ruta(); };
+}
+function entra(c) { history.pushState(null, '', location.pathname + '?p=' + encodeURIComponent(c)); ruta(); }
+
+/* ===================== Jugar ===================== */
+var J = null, MIO = null, MARCAS = [], MIO_TXT = '';
+function pideNombre(cod) {
+  pinta('<div class="portada">' + BOLAS + '<h1>¡Vamos a jugar!</h1><p class="sub">Partida ' + esc(cod) + '</p></div>' +
+    '<form class="papel" id="fNom"><label for="iNom">¿Cómo te llamas?</label><input id="iNom" maxlength="20" autocomplete="given-name" value="' + esc(lee('nombre') || '') + '"><button class="pri ancho" style="margin-top:12px">Quiero mi cartón</button><p class="mal" id="mNom" style="margin-top:10px" role="alert"></p></form>' +
+    '<button class="linea ancho" data-ir="#">Volver</button>');
+  $('fNom').onsubmit = async function (e) {
+    e.preventDefault(); var b = this.querySelector('button'), n = $('iNom').value.trim(); if (!n) { $('mNom').textContent = 'Escribe tu nombre'; return; }
+    b.disabled = true; $('mNom').textContent = '';
+    try { var r = await rpc('bingo_entrar', { p_codigo: cod, p_nombre: n }); pon('nombre', n); pon('jugador', { codigo: r.codigo, clave: r.clave, nombre: n }); ruta(); setTimeout(avisa, 700); }
+    catch (x) { b.disabled = false; if ($('mNom')) $('mNom').textContent = x.message; }
+  };
+}
+async function jugar(cod, v) {
+  J = lee('jugador'); MIO = null; MIO_TXT = '';
+  if (!J || J.codigo !== cod) return pideNombre(cod);
+  pinta('<p class="sub">Buscando tu cartón…</p>'); luz(true);
+  var trae = async function () {
+    try {
+      var m = await rpc('bingo_mio', { p_clave: J.clave }); if (v !== VER) return;
+      if (!m) { calla(); luz(false); pon('jugador', null); if (MIO) toast('Ya no estás en esa partida'); return pideNombre(cod); }
+      escucha(m.partida, trae); llega(m);
+    } catch (e) { if (v !== VER) return; if (!MIO) { pinta(cab('Bingo musical') + '<p class="aviso ojo">' + esc(e.message) + '</p><button class="pri" id="bR">Reintentar</button>'); $('bR').onclick = trae; } else error(e); }
+  };
+  await trae();
+}
+function llega(m) {
+  var antes = MIO, t = JSON.stringify(m); if (t === MIO_TXT) return;
+  MIO = m; MIO_TXT = t;
+  var clave = m.partida + ':' + m.ronda, g = lee('marcas'); MARCAS = g && g.clave === clave ? g.m : [];
+  if (antes && antes.ronda === m.ronda) ['linea', 'bingo'].forEach(function (k) {
+    var a = antes[k] ? antes[k].ganadores : [], n = m[k] ? m[k].ganadores.filter(function (x) { return a.indexOf(x) < 0 && x !== m.nombre; }) : [];
+    if (n.length) fiesta(k === 'linea' ? '¡LÍNEA!' : '¡BINGO!', nombres(n));
+  });
+  pintaMio();
+}
+function marca(i) {
+  var k = MARCAS.indexOf(i); if (k < 0) MARCAS.push(i); else MARCAS.splice(k, 1);
+  pon('marcas', { clave: MIO.partida + ':' + MIO.ronda, m: MARCAS });
+  if (navigator.vibrate) navigator.vibrate(12);
+  var c = APP.querySelector('[data-c="' + i + '"]'); c.classList.toggle('m', k < 0); c.setAttribute('aria-pressed', k < 0); botones();
+}
+function botones() {
+  if (!$('bL')) return;
+  var hay = LINEAS.some(function (l) { return l.every(function (x) { return MARCAS.indexOf(x) >= 0; }); });
+  $('bL').disabled = !hay || MIO.espera || !!(MIO.linea && MIO.linea.n !== MIO.n) || !!(MIO.linea && MIO.linea.ganadores.indexOf(MIO.nombre) >= 0);
+  $('bB').disabled = MARCAS.length < 16 || MIO.espera || !!(MIO.bingo && MIO.bingo.ganadores.indexOf(MIO.nombre) >= 0);
+}
+async function canta(tipo) {
+  $('bL').disabled = $('bB').disabled = true; var v = VER;
+  try {
+    var r = await rpc('bingo_canta', { p_clave: J.clave, p_tipo: tipo, p_marcas: MARCAS }); avisa(); if (v !== VER) return;
+    if (r.ok) fiesta(tipo === 'linea' ? '¡LÍNEA!' : '¡BINGO!', (tipo === 'linea' ? '¡Es tuya, ' : '¡Es tuyo, ') + MIO.nombre + '!');
+    else toast({ mal: 'Falsa alarma: algo no cuadra. Espera a la siguiente canción', espera: 'Espera a la siguiente canción', tarde: 'Se te han adelantado', parada: 'La partida está parada' }[r.motivo]);
+    if (REFRESCA) REFRESCA();
+  } catch (e) { error(e); }
+  botones();
+}
+/* Una palabra larga («Groenlandia») se encoge un poco en vez de partirse */
+var cabe = function (s, n) { return Math.max(.72, Math.min(1, n / Math.max.apply(null, String(s).split(/[\s-]+/).map(function (p) { return p.length || 1; })))).toFixed(2); };
+var premios = function (m) {
+  return (m.linea ? '<p class="aviso bien">Línea: <b>' + esc(nombres(m.linea.ganadores)) + '</b>, con ' + m.linea.n + ' canciones</p>' : '') +
+    (m.bingo ? '<p class="aviso bien">Bingo: <b>' + esc(nombres(m.bingo.ganadores)) + '</b>, con ' + m.bingo.n + ' canciones</p>' : '');
+};
+function pintaMio() {
+  var m = MIO, fin = m.estado === 'fin';
+  if (m.estado === 'espera') {
+    pinta('<div class="portada">' + BOLAS + '<h1>Ya estás dentro, ' + esc(m.nombre) + '</h1><p class="sub">Tu cartón sale en cuanto empiece la partida.<br>Deja esta pantalla abierta.</p></div>' +
+      '<div class="papel"><b>' + esc(m.nombre_lista) + '</b><p class="sub">' + m.total + ' canciones · código ' + esc(m.codigo) + '</p></div>' +
+      '<div><p class="sub" style="margin-bottom:8px">Jugadores (' + m.jugadores.length + ')</p><div class="gente">' + m.jugadores.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('') + '</div></div>' +
+      '<button class="linea" id="bSal">Salir de la partida</button>');
+    $('bSal').onclick = sal; return;
+  }
+  if (!m.carton) { pinta(cab('Bingo musical') + '<p class="aviso">Esta partida ya ha empezado. Entrarás en la siguiente.</p>'); return; }
+  pinta('<div class="info"><span><b>' + m.n + '</b> <span class="sub">' + (m.n === 1 ? 'canción ha sonado' : 'canciones han sonado') + '</span></span><span class="sub">' + esc(m.nombre) + '</span></div>' +
+    (fin ? (m.bingo || m.linea ? premios(m) : '<p class="aviso">Partida terminada sin premios.</p>') :
+      m.espera ? '<p class="aviso ojo">Falsa alarma. Podrás volver a cantar cuando suene la siguiente.</p>' :
+      m.bingo || m.linea ? premios(m) : '<p class="aviso">Toca las canciones que reconozcas.</p>') +
+    '<div class="carton">' + m.carton.map(function (c, i) {
+      var x = MARCAS.indexOf(i) >= 0, s = fin && m.sonaron.indexOf(i) >= 0;
+      return '<button class="cas' + (x ? ' m' : '') + (fin && x && !s ? ' no' : '') + (s ? ' si' : '') + '" style="--g:' + (i * 47 % 40 - 20) + 'deg;--f:' + cabe(c.t, 10.2) + ';--h:' + cabe(c.a, 13) + '" data-c="' + i + '" aria-pressed="' + x + '" lang="es"><span class="t">' + esc(c.t) + '</span>' + (c.a ? '<span class="a">' + esc(c.a) + '</span>' : '') + '</button>';
+    }).join('') + '</div>' +
+    (fin ? '<p class="sub">En verde, las que sonaron. En gris, las que marcaste sin que sonaran.</p><details class="papel"><summary>Todo lo que ha sonado</summary><ol>' + m.orden.map(function (c) { return '<li>' + esc(c.t) + (c.a ? ' <span class="sub">' + esc(c.a) + '</span>' : '') + '</li>'; }).join('') + '</ol></details><p class="aviso">Si hay otra partida, tu cartón nuevo saldrá aquí solo.</p><button class="linea" id="bSal">Salir</button>'
+         : '<div class="cantar"><button class="sol" id="bL">¡Línea!</button><button class="pri" id="bB">¡Bingo!</button></div>'));
+  if (fin) { $('bSal').onclick = sal; return; }
+  APP.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () { marca(+b.dataset.c); }; });
+  $('bL').onclick = function () { canta('linea'); }; $('bB').onclick = function () { canta('bingo'); }; botones();
+}
+async function sal() {
+  if (!await pregunta('¿Salir de la partida?', 'Salir')) return;
+  try { await rpc('bingo_salir', { p_clave: J.clave }); } catch (e) { return error(e); }
+  avisa(); pon('jugador', null); setTimeout(function () { ir('#'); }, 150);
+}
+
+/* ===================== Entrar para dirigir ===================== */
+async function sesion() { if (LOCAL) return lee('local'); var r = await SB.auth.getSession(); return r.data.session; }
+function pideGoogle() {
+  pinta(cab('Dirigir una partida', '#') + '<div class="papel" style="display:grid;gap:14px"><p>Para dirigir hay que entrar con la cuenta de Google de la familia. Para jugar no hace falta.</p><button class="pri" id="bG">Entrar con Google</button></div>');
+  $('bG').onclick = function () {
+    if (LOCAL) { pon('local', 1); return ruta(); }
+    pon('volver', 1); SB.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }).then(function (r) { if (r.error) error(r.error); });
+  };
+}
+async function salirCuenta() { if (LOCAL) pon('local', null); else await SB.auth.signOut({ scope: 'local' }); ir('#'); }
+
+/* ===================== Listas ===================== */
+var LISTAS = [];
+async function traeListas() { var r = await rpc('bingo_listas_ver'); LISTAS = r.listas; return r; }
+/* Cuántas canciones suelen hacer falta: se juegan 300 partidas de mentira */
+function calcula(n, js) {
+  if (n < 20) return null; var sl = 0, sb = 0, R = 300, a = Array.from({ length: n }, function (_, i) { return i; });
+  for (var r = 0; r < R; r++) { var l = n, b = n; for (var j = 0; j < js; j++) {
+    for (var i = 0; i < 16; i++) { var k = i + Math.floor(Math.random() * (n - i)), x = a[i]; a[i] = a[k]; a[k] = x; }
+    b = Math.min(b, Math.max.apply(null, a.slice(0, 16)) + 1); LINEAS.forEach(function (q) { l = Math.min(l, Math.max(a[q[0]], a[q[1]], a[q[2]], a[q[3]]) + 1); }); } sl += l; sb += b; }
+  return { l: Math.round(sl / R), b: Math.round(sb / R) };
+}
+async function listas(v) {
+  pinta(cab('Mis listas', '#') + '<p class="sub">Cargando…</p>');
+  try { var r = await traeListas(); } catch (e) {
+    if (v !== VER) return;
+    pinta(cab('Dirigir una partida', '#') + '<p class="aviso ojo">' + esc(e.message) + '</p><button class="pri" id="bR">Reintentar</button><button class="linea" id="bO">Entrar con otra cuenta</button>');
+    $('bR').onclick = ruta; $('bO').onclick = async function () { await salirCuenta(); ir('#listas'); }; return;
+  }
+  if (v !== VER) return;
+  pinta(cab('Mis listas', '#') +
+    r.partidas.map(function (g) { return '<div class="aviso bien fila"><span class="crece">Partida <b>' + esc(g.codigo) + '</b> ' + (g.estado === 'espera' ? 'esperando' : 'en marcha') + ' · ' + g.jugadores + (g.jugadores === 1 ? ' jugador' : ' jugadores') + '</span><button data-ir="#dirigir/' + g.id + '">Seguir</button></div>'; }).join('') +
+    (LISTAS.length ? '<div class="lista">' + LISTAS.map(function (l) {
+      var n = l.canciones.length;
+      return '<div class="papel lista"><div><h3>' + esc(l.nombre) + '</h3><p class="sub">' + n + (n === 1 ? ' canción' : ' canciones') + (l.spotify ? ' · con enlace de Spotify' : '') + (n < 20 ? ' · <span class="mal">hacen falta 20</span>' : '') + '</p></div><div class="fila"><button class="pri crece" data-juega="' + l.id + '"' + (n < 20 ? ' disabled' : '') + '>Jugar</button><button class="linea" data-ir="#lista/' + l.id + '">Editar</button></div></div>';
+    }).join('') + '</div>' : '<p class="aviso">Aún no hay ninguna lista de canciones.</p>') +
+    '<button class="linea ancho" data-ir="#lista/nueva">Nueva lista</button><button class="linea ancho" id="bF">Cerrar sesión</button>');
+  $('bF').onclick = salirCuenta;
+  APP.querySelectorAll('[data-juega]').forEach(function (b) { b.onclick = async function () { b.disabled = true; try { var g = await rpc('bingo_crear', { p_lista: b.dataset.juega }); G = g; ir('#dirigir/' + g.id); } catch (e) { b.disabled = false; error(e); } }; });
+}
+/* «1. Título – Artista», una por línea */
+function lineas(t) {
+  var ya = {}, r = [], rep = 0;
+  t.split('\n').forEach(function (l) {
+    l = l.replace(/^\s*(?:\d{1,3}\s*[.)\-]\s+|[-•*]\s+)/, '').trim(); if (!l) return;
+    var m = /^(.+?)(?:\s+[–—-]\s+|\s*\t\s*)(.+)$/.exec(l), c = { t: (m ? m[1] : l).trim().slice(0, 120), a: (m ? m[2] : '').trim().slice(0, 120) }, k = llano(c.t + '|' + c.a);
+    if (ya[k]) rep++; else { ya[k] = 1; r.push(c); }
+  });
+  return { r: r, rep: rep };
+}
+async function editor(id, v) {
+  var l = { nombre: '', spotify: '', canciones: [] };
+  if (id !== 'nueva') {
+    if (!LISTAS.length) { pinta('<p class="sub">Cargando…</p>'); try { await traeListas(); } catch (e) { error(e); return ir('#listas'); } if (v !== VER) return; }
+    l = LISTAS.find(function (x) { return x.id === id; }); if (!l) return ir('#listas');
+  }
+  pinta(cab(id === 'nueva' ? 'Nueva lista' : 'Editar lista', '#listas') +
+    '<form id="fL" class="papel" style="display:grid;gap:16px"><div><label for="iN">Nombre</label><input id="iN" maxlength="80" placeholder="Años 80 en español" value="' + esc(l.nombre) + '"></div>' +
+    '<div><label for="iS">Enlace de la lista en Spotify <span class="sub">(si quieres)</span></label><input id="iS" type="url" inputmode="url" placeholder="https://open.spotify.com/playlist/…" value="' + esc(l.spotify) + '"></div>' +
+    '<div><label for="iC">Canciones, una por línea: Título – Artista</label><textarea id="iC" spellcheck="false" placeholder="La chica de ayer – Nacha Pop&#10;Bailando – Alaska y los Pegamoides">' + esc(l.canciones.map(function (c) { return c.t + (c.a ? ' – ' + c.a : ''); }).join('\n')) + '</textarea><p class="sub" id="cu" style="margin-top:8px"></p></div>' +
+    '<button class="pri">Guardar</button></form>' +
+    '<details class="papel" id="dS"><summary>Buscar las canciones en Spotify</summary><p class="sub">Toca una para buscarla y añádela allí a tu lista.</p><ul id="uS"></ul></details>' +
+    (id === 'nueva' ? '' : '<button class="linea ancho" id="bX">Borrar esta lista</button>'));
+  var cuenta = function () {
+    var x = lineas($('iC').value), n = x.r.length, c = calcula(n, 6);
+    $('cu').innerHTML = '<b>' + n + (n === 1 ? ' canción' : ' canciones') + '</b>' + (x.rep ? ' · ' + x.rep + (x.rep === 1 ? ' repetida, no cuenta' : ' repetidas, no cuentan') : '') + (n > 200 ? '. Como mucho, 200.' : n < 20 ? '. Hacen falta al menos 20.' : '. Con 6 jugadores, la línea suele salir hacia la ' + c.l + ' y el bingo hacia la ' + c.b + '.');
+    if ($('dS').open) $('uS').innerHTML = x.r.map(function (s) { return '<li><a target="_blank" rel="noopener" href="https://open.spotify.com/search/' + encodeURIComponent(s.t + ' ' + s.a) + '">' + esc(s.t) + '</a> <span class="sub">' + esc(s.a) + '</span></li>'; }).join('');
+  };
+  $('iC').oninput = cuenta; $('dS').ontoggle = cuenta; cuenta();
+  $('fL').onsubmit = async function (e) {
+    e.preventDefault(); var b = this.querySelector('button'); b.disabled = true;
+    try { await rpc('bingo_lista_guardar', { p_id: id === 'nueva' ? null : id, p_nombre: $('iN').value, p_spotify: $('iS').value.trim(), p_canciones: lineas($('iC').value).r }); toast('Lista guardada'); LISTAS = []; ir('#listas'); }
+    catch (x) { b.disabled = false; error(x); }
+  };
+  if ($('bX')) $('bX').onclick = async function () { if (!await pregunta('¿Borrar la lista «' + l.nombre + '»? No se puede deshacer.', 'Borrar')) return; try { await rpc('bingo_lista_borrar', { p_id: id }); LISTAS = []; ir('#listas'); } catch (e) { error(e); } };
+}
+
+/* ===================== Dirigir ===================== */
+var G = null, G_TXT = '', BUSCA = '', PEND = {}, COLA = Promise.resolve(), ENVIOS = 0;
+async function dirigir(id, v) {
+  G_TXT = ''; BUSCA = ''; PEND = {}; if (!G || G.id !== id) { G = null; pinta('<p class="sub">Cargando la partida…</p>'); }
+  luz(true);
+  var trae = async function () {
+    if (ENVIOS) return;                                   // hay toques sin enviar: su respuesta ya trae lo último
+    try { var g = await rpc('bingo_dirige', { p_id: id }); if (v !== VER || ENVIOS) return; if (!g) { toast('Esa partida ya no existe'); return ir('#listas'); } nueva(g); }
+    catch (e) { if (v !== VER) return; if (G) error(e); else { pinta(cab('Partida', '#listas') + '<p class="aviso ojo">' + esc(e.message) + '</p><button class="pri" id="bR">Reintentar</button>'); $('bR').onclick = trae; } }
+  };
+  if (G) nueva(G);
+  escucha(id, trae); await trae();
+}
+function nueva(g) {
+  var a = G, t = JSON.stringify(g); if (t === G_TXT) return;
+  if (a && G_TXT && a.ronda === g.ronda) {
+    ['linea', 'bingo'].forEach(function (k) { var x = a[k] ? a[k].ganadores : [], n = g[k] ? g[k].ganadores.filter(function (y) { return x.indexOf(y) < 0; }) : []; if (n.length) fiesta(k === 'linea' ? '¡LÍNEA!' : '¡BINGO!', nombres(n) + (n.length > 1 ? ' · comprobado, empate' : ' · comprobado')); });
+    g.jugadores.forEach(function (j) { var y = a.jugadores.find(function (x) { return x.id === j.id; }); if (y && j.falsas > y.falsas) toast('Falsa alarma de ' + j.nombre); });
+  }
+  G = g; G_TXT = t; pintaG();
+}
+async function manda(fn, args) { try { var g = await rpc(fn, args); avisa(); if (G && g && g.id === G.id) nueva(g); return true; } catch (e) { error(e); return false; } }
+var enlace = function () { return location.origin + location.pathname + '?p=' + G.codigo; };
+function qrSvg(t) { var q = qrcode(0, 'M'); q.addData(t); q.make(); var n = q.getModuleCount(), d = ''; for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z'; return '<svg viewBox="0 0 ' + (n + 8) + ' ' + (n + 8) + '" role="img" aria-label="Código QR para entrar en la partida" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>'; }
+var spoti = function () { return G.spotify ? '<a href="' + esc(G.spotify) + '" target="_blank" rel="noopener">Abrir la lista en Spotify</a>' : 'Abre tu lista en Spotify'; };
+function pintaG() {
+  if (G.estado === 'espera') return pintaEspera(); if (G.estado === 'fin') return pintaFin(); pintaJuego();
+}
+function pintaEspera() {
+  var n = G.jugadores.length, c = calcula(G.canciones.length, Math.max(2, n));
+  pinta(cab(G.nombre_lista, '#listas') +
+    '<div class="papel qr">' + qrSvg(enlace()) + '<div class="cod">' + esc(G.codigo) + '</div><p class="sub">Escanead el QR con la cámara del móvil</p><button class="linea" id="bC">Enviar el enlace</button></div>' +
+    '<div><p class="sub" style="margin-bottom:8px">' + (n ? 'Jugadores: ' + n + ' de 10' : 'Esperando a los jugadores (de 2 a 10)') + '</p><div class="gente">' + G.jugadores.map(function (j) { return '<span><i class="pto' + (j.conectado ? '' : ' off') + '"></i>' + esc(j.nombre) + '<button data-q="' + j.id + '" aria-label="Quitar a ' + esc(j.nombre) + '">✕</button></span>'; }).join('') + '</div></div>' +
+    '<div class="aviso"><b>Antes de empezar</b><ol><li>Conecta el móvil al altavoz.</li><li>' + spoti() + ' y ponla en aleatorio, sin darle todavía a sonar.</li><li>Pulsa «Empezar» y después pon la música.</li></ol><p class="sub" style="margin-top:6px">Con ' + G.canciones.length + ' canciones, el bingo suele salir hacia la ' + c.b + '.</p></div>' +
+    '<button class="pri ancho" id="bE" style="padding:17px;font-size:19px"' + (n < 2 ? ' disabled' : '') + '>' + (n < 2 ? 'Faltan jugadores' : 'Empezar con ' + n + ' jugadores') + '</button>');
+  $('bE').onclick = function () { this.disabled = true; var b = this; manda('bingo_empezar', { p_id: G.id }).then(function (ok) { if (!ok) b.disabled = false; }); };
+  $('bC').onclick = async function () { try { if (navigator.share) await navigator.share({ title: 'Bingo musical', text: 'Entra en la partida de bingo musical:', url: enlace() }); else { await navigator.clipboard.writeText(enlace()); toast('Enlace copiado'); } } catch (e) {} };
+  ponQuitar();
+}
+function ponQuitar() { APP.querySelectorAll('[data-q]').forEach(function (b) { b.onclick = async function () { var j = G.jugadores.find(function (x) { return x.id === b.dataset.q; }); if (j && await pregunta('¿Quitar a ' + j.nombre + ' de la partida?', 'Quitar')) manda('bingo_quitar_jugador', { p_id: G.id, p_jugador: j.id }); }; }); }
+function pintaJuego() {
+  var y = scrollY, foco = document.activeElement && document.activeElement.id === 'iB', son = G.sonadas, u = son[son.length - 1], c = G.canciones;
+  pinta('<div class="cab"><button class="linea" data-ir="#listas" aria-label="Volver">←</button><h1>' + esc(G.nombre_lista) + '</h1><button class="linea" id="bT">Terminar</button></div>' +
+    '<div class="pega"><div class="ult">' + (u === undefined ? '<span class="num">0</span><div class="q"><b>Pon la música</b><span class="sub">Toca abajo la canción que suene</span></div>' :
+      '<span class="num">' + son.length + '</span><div class="q"><b>' + esc(c[u].t) + '</b><span class="sub">' + esc(c[u].a) + '</span></div>' + (G.bingo || G.linea && G.linea.n >= son.length ? '' : '<button id="bD">Deshacer</button>')) + '</div>' +
+      (G.bingo ? '' : '<input id="iB" type="search" placeholder="Buscar canción o artista" autocomplete="off" aria-label="Buscar canción o artista" value="' + esc(BUSCA) + '">') + '</div>' +
+    premios(G) +
+    (G.bingo ? '<button class="pri ancho" id="bV" style="padding:17px;font-size:19px">Ver el resultado</button><p class="sub">Si alguien más tiene bingo con esta misma canción, que lo cante antes: cuenta como empate.</p>' : '') +
+    '<div><p class="sub" style="margin-bottom:6px">Cuántas le faltan a cada uno para el bingo</p><div class="gente mini">' + G.jugadores.map(function (j) { return '<span class="' + (j.faltan <= 1 ? 'uno' : '') + '"><i class="pto' + (j.conectado ? '' : ' off') + '"></i>' + esc(j.nombre) + ' <b>' + j.faltan + '</b></span>'; }).join('') + '</div></div>' +
+    (G.bingo ? '' : '<div class="can" id="can"></div>') + '<details id="dY"' + (pintaJuego.ab ? ' open' : '') + '><summary>Ya han sonado (' + son.length + ')</summary><div class="can">' + son.slice().reverse().map(function (i) { return '<button class="ya" data-ya="' + i + '">' + esc(c[i].t) + '<small>' + esc(c[i].a) + '</small></button>'; }).join('') + '</div></details>');
+  pintaCan(); scrollTo(0, y);
+  $('dY').ontoggle = function () { pintaJuego.ab = this.open; };
+  if ($('iB')) { $('iB').oninput = function () { BUSCA = this.value; pintaCan(); }; if (foco) { $('iB').focus(); $('iB').setSelectionRange(BUSCA.length, BUSCA.length); } }
+  if ($('bD')) $('bD').onclick = function () { suena(u, false); };
+  if ($('bV')) $('bV').onclick = function () { manda('bingo_terminar', { p_id: G.id }); };
+  $('bT').onclick = async function () { if (await pregunta('¿Terminar la partida ahora?', 'Terminar', 'Seguir jugando')) manda('bingo_terminar', { p_id: G.id }); };
+  APP.querySelectorAll('[data-ya]').forEach(function (b) { b.onclick = async function () { if (await pregunta('¿Quitar «' + c[b.dataset.ya].t + '» de las que han sonado?', 'Quitar')) suena(+b.dataset.ya, false); }; });
+}
+function pintaCan() {
+  if (!$('can')) return; var q = llano(BUSCA).trim(), c = G.canciones;
+  var l = c.map(function (x, i) { return i; }).filter(function (i) { return G.sonadas.indexOf(i) < 0 && (!q || llano(c[i].t + ' ' + c[i].a).indexOf(q) >= 0); }).sort(function (a, b) { return c[a].t.localeCompare(c[b].t, 'es'); });
+  $('can').innerHTML = l.map(function (i) { return '<button data-s="' + i + '">' + esc(c[i].t) + '<small>' + esc(c[i].a) + '</small></button>'; }).join('') || '<p class="sub">' + (q ? 'Ninguna canción pendiente coincide.' : 'Ya han sonado todas.') + '</p>';
+  $('can').querySelectorAll('button').forEach(function (b) { b.onclick = function () { suena(+b.dataset.s, true); }; });
+}
+/* Se ve al instante y se envía por detrás, en orden */
+function suena(i, si) {
+  if (si === G.sonadas.indexOf(i) >= 0) return;
+  G = Object.assign({}, G, { sonadas: si ? G.sonadas.concat(i) : G.sonadas.filter(function (x) { return x !== i; }) }); G_TXT = JSON.stringify(G); BUSCA = ''; ENVIOS++;
+  if (navigator.vibrate) navigator.vibrate(15); pintaJuego(); if (si) scrollTo(0, 0);
+  var id = G.id;
+  COLA = COLA.then(async function () {
+    var g = null; try { g = await rpc('bingo_suena', { p_id: id, p_cancion: i, p_si: si }); avisa(); } catch (e) { error(e); }
+    ENVIOS--; if (!G || G.id !== id || location.hash !== '#dirigir/' + id) return;
+    if (g && !ENVIOS) nueva(g); else if (!g && !ENVIOS && REFRESCA) { G_TXT = 'x'; REFRESCA(); }
+  });
+}
+function pintaFin() {
+  pinta(cab('Resultado', '#listas') + '<div class="portada">' + BOLAS + '<h1>' + (G.bingo ? '¡Bingo de ' + esc(nombres(G.bingo.ganadores)) + '!' : 'Partida terminada') + '</h1></div>' + (premios(G) || '<p class="aviso">Esta vez no ha habido premios.</p>') +
+    '<div class="gente">' + G.jugadores.map(function (j) { return '<span>' + esc(j.nombre) + (j.faltan == null ? '' : ' <small>' + (j.faltan ? (j.faltan === 1 ? 'le faltaba 1' : 'le faltaban ' + j.faltan) : 'cartón lleno') + '</small>') + '</span>'; }).join('') + '</div>' +
+    '<button class="pri ancho" id="bO" style="padding:17px;font-size:19px">Otra partida, los mismos</button><div id="otras" class="lista"></div>');
+  $('bO').onclick = function () { this.disabled = true; manda('bingo_otra', { p_id: G.id, p_lista: null }); };
+  var v = VER, pon_ = function () { if (v !== VER || !$('otras')) return; var o = LISTAS.filter(function (l) { return l.id !== G.lista && l.canciones.length >= 20; }); if (!o.length) return;
+    $('otras').innerHTML = '<p class="sub">O con otra lista de canciones:</p>' + o.map(function (l) { return '<button class="linea" data-o="' + l.id + '">' + esc(l.nombre) + '</button>'; }).join('');
+    $('otras').querySelectorAll('button').forEach(function (b) { b.onclick = function () { b.disabled = true; manda('bingo_otra', { p_id: G.id, p_lista: b.dataset.o }); }; }); };
+  if (LISTAS.length) pon_(); else traeListas().then(pon_, function () {});
+}
+
+/* ===================== Qué pantalla toca ===================== */
+async function ruta() {
+  var v = ++VER; calla(); $('dlg').open && $('dlg').close(); scrollTo(0, 0);
+  var p = new URLSearchParams(location.search).get('p'), h = location.hash.slice(1).split('/');
+  if (p) return jugar(p.trim().toUpperCase().slice(0, 5), v);
+  luz(false);
+  if (!h[0] || ['listas', 'lista', 'dirigir'].indexOf(h[0]) < 0) return portada();
+  if (!await sesion()) { if (v === VER) pideGoogle(); return; }
+  if (v !== VER) return;
+  if (h[0] === 'listas') return listas(v);
+  if (h[0] === 'lista') return editor(h[1] || 'nueva', v);
+  return dirigir(h[1], v);
+}
+window.addEventListener('hashchange', ruta); window.addEventListener('popstate', function () { if (!location.hash) ruta(); });
+(async function () {
+  if (!LOCAL && /[?&](code|error)=/.test(location.search)) {      // vuelta de Google
+    var mal = new URLSearchParams(location.search).get('error_description'); await SB.auth.getSession(); history.replaceState(null, '', location.pathname + (lee('volver') ? '#listas' : '')); pon('volver', null); if (mal) toast('⚠️ ' + mal);
+  }
+  ruta();
+})();
+</script>
+</body>
+</html>

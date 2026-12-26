@@ -1,0 +1,10 @@
+{
+  "name": "bingo-web",
+  "private": true,
+  "description": "Solo para las pruebas: la web no necesita instalar nada",
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4"
+  }
+}
