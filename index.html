@@ -215,7 +215,7 @@ function ir(h) { if (location.search) { history.pushState(null, '', location.pat
 /* ===================== Música de YouTube (en la pantalla de quien dirige) =====================
    Cada canción puede llevar «y» (el vídeo) y «s» (el segundo donde empieza el estribillo). «Siguiente» elige una al azar
    y, en cuanto suena de verdad, la apunta sola. El reproductor vive fuera de #app para que no se corte al repintar. */
-var YP = null, YLISTO = null, YI = -1, YAPUNTA = false, YMAL = {}, YPRUEBA = null;     // YPRUEBA: probando un vídeo desde «Editar lista»
+var YP = null, YLISTO = null, YI = -1, YAPUNTA = false, YMAL = {}, YPRUEBA = null, YSUENA = false;     // YPRUEBA: probando un vídeo desde «Editar lista». YSUENA: ya suena la canción (no un anuncio)
 var mmss = function (n) { return Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); };
 var segundos = function (t) { var m = /^\s*(?:(\d{1,2}):)?(\d{1,4})\s*$/.exec(t); return m ? (+m[1] || 0) * 60 + +m[2] : 0; };
 function deEnlace(u) {
@@ -245,11 +245,11 @@ function ytSegun(g) {
 }
 function pintaYT(t) {
   var c = YPRUEBA ? YPRUEBA : YI >= 0 && G ? G.canciones[YI] : null;
-  $('yInfo').textContent = t || (!c ? 'Pulsa el botón y suena una al azar.' : YAPUNTA ? 'Cargando… Si no arranca, toca ▶ en el vídeo.' : 'Empieza en ' + mmss(c.s || 0) + '. ¿No es el estribillo? Corrígelo aquí:');
-  ['yMenos', 'yMas', 'yAqui'].forEach(function (b) { $(b).disabled = !c; });
+  $('yInfo').textContent = t || (!c ? 'Pulsa el botón y suena una al azar.' : !YSUENA ? 'Cargando… Si sale un anuncio, sáltalo. Si no arranca, toca ▶ en el vídeo.' : 'Empieza en ' + mmss(c.s || 0) + '. ¿No es el estribillo? Corrígelo aquí:');
+  ['yMenos', 'yMas', 'yAqui'].forEach(function (b) { $(b).disabled = !c || !YSUENA; });     // durante un anuncio, el segundo sería el del anuncio
   $('ySig').textContent = YPRUEBA ? 'Cerrar el vídeo' : YI < 0 && !(G && G.sonadas.length) ? 'Poner la primera canción' : 'Siguiente canción';
 }
-function pone(c) { if (!YP || !YP.loadVideoById) { carga().then(function () { pone(c); }, error); return; } YP.loadVideoById({ videoId: c.y, startSeconds: c.s || 0 }); }
+function pone(c) { YSUENA = false; if (!YP || !YP.loadVideoById) { carga().then(function () { pone(c); }, error); return; } YP.loadVideoById({ videoId: c.y, startSeconds: c.s || 0 }); }
 function sigue() {
   if (!G || G.bingo) return;
   var l = []; G.canciones.forEach(function (c, i) { if (c.y && !YMAL[i] && G.sonadas.indexOf(i) < 0) l.push(i); });
@@ -258,8 +258,10 @@ function sigue() {
   YI = l[Math.floor(Math.random() * l.length)]; YAPUNTA = true; pone(G.canciones[YI]); pintaYT();
 }
 function cambia(e) {
-  if (e.data !== 1 || !YAPUNTA || YPRUEBA || !G || YI < 0 || YP.getVideoUrl().indexOf(G.canciones[YI].y) < 0) return;
-  YAPUNTA = false; apunta(YI); pintaYT();            // ya suena: ahora sí se apunta
+  var c = YPRUEBA || (G && YI >= 0 ? G.canciones[YI] : null);
+  if (e.data !== 1 || !c || YP.getVideoUrl().indexOf(c.y) < 0) return;      // con un anuncio el estado es -1, no 1
+  if (!YSUENA) { YSUENA = true; pintaYT(); }
+  if (YAPUNTA && !YPRUEBA) { YAPUNTA = false; apunta(YI); }                 // ya suena: ahora sí se apunta
 }
 function falla() {
   if (YPRUEBA) return pintaYT('Este vídeo no se puede poner aquí. Prueba con otro.');
