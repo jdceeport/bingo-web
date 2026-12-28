@@ -6,6 +6,7 @@ La música suena en un altavoz, de una de estas dos formas (se elige en cada par
 
 - **Dirigir**: hay que entrar con una cuenta de Google de la familia (`mt_es_familia()` en Supabase).
 - **Jugar**: sin cuenta, con el QR o el código de la partida.
+- **Las dos cosas**: quien dirige pulsa «Yo también juego» antes de empezar y tiene su cartón en el mismo móvil; arriba pasa de «Dirigir» a «Mi cartón» y vuelve. Para la base de datos es un jugador más. Si canta y falta alguna canción por apuntar, la pantalla le pide que las lea en voz alta y que decidan los demás.
 
 ## Cómo está hecho
 
@@ -22,4 +23,5 @@ La música suena en un altavoz, de una de estas dos formas (se elige en cada par
 
 1. `npm install`
 2. `node pruebas/probar-base.js`: las reglas, en un Postgres local.
-3. `node pruebas/servidor.js`: la web entera en http://localhost:8123 con esa base local.
+3. `node pruebas/probar-pagina.js`: la página entera con varios móviles de mentira y un YouTube simulado.
+4. `node pruebas/servidor.js`: la web entera en http://localhost:8123 con esa base local.
