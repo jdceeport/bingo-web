@@ -1,4 +1,4 @@
-/* Un Postgres de verdad dentro de Node (PGlite) con sql/bingo.sql y sql/bingo-2.sql: para probar sin tocar los datos reales. */
+/* Un Postgres de verdad dentro de Node (PGlite) con los tres archivos de sql/: para probar sin tocar los datos reales. */
 'use strict';
 const fs = require('fs'), path = require('path');
 const { PGlite } = require('@electric-sql/pglite');
@@ -8,7 +8,7 @@ async function base() {
     create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
     create function public.mt_es_familia() returns boolean language sql stable security definer as $$ select coalesce(current_setting('prueba.familia', true), '') = 'si' $$;
     grant usage on schema public, auth to anon, authenticated;`);
-  for (const f of ['bingo.sql', 'bingo-2.sql']) await db.exec(fs.readFileSync(path.join(__dirname, '..', 'sql', f), 'utf8'));
+  for (const f of ['bingo.sql', 'bingo-2.sql', 'bingo-3.sql']) await db.exec(fs.readFileSync(path.join(__dirname, '..', 'sql', f), 'utf8'));
   let cola = Promise.resolve();
   const llama = (quien, fn, args) => {          // como lo haría la API: con el papel de quien llama
     const k = Object.keys(args || {});

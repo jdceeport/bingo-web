@@ -2,7 +2,7 @@
 
 https://jdceeport.github.io/bingo-web/
 
-La música suena aparte (la app de Spotify, YouTube, un CD…), en un altavoz. Esta web lleva lo demás: las listas de canciones, los cartones de 4 × 4 en el móvil de cada jugador (de 2 a 10) y la comprobación de línea y bingo.
+La música suena en un altavoz, de una de estas dos formas (se elige en cada partida): en la app de Spotify, aparte, o con el reproductor de YouTube en la pantalla de quien dirige, que empieza por el estribillo y apunta sola cada canción. Esta web lleva lo demás: las listas de canciones, los cartones de 4 × 4 en el móvil de cada jugador (de 2 a 10) y la comprobación de línea y bingo.
 
 - **Dirigir**: hay que entrar con una cuenta de Google de la familia (`mt_es_familia()` en Supabase).
 - **Jugar**: sin cuenta, con el QR o el código de la partida.
@@ -12,6 +12,8 @@ La música suena aparte (la app de Spotify, YouTube, un CD…), en un altavoz. E
 - `index.html`: toda la web. No hay que construir nada.
 - `sql/bingo.sql`: las tablas `bingo_*` y las funciones con las reglas, en Supabase (proyecto «mis-tareas»). Las tablas están cerradas; solo se entra por las funciones. A un jugador no se le dice qué ha sonado hasta que acaba la partida.
 - `sql/bingo-2.sql`: el segundo cambio, que va después. Si alguien canta con canciones sin apuntar, no se rechaza: se avisa a todos y quien dirige dice si vale. Para publicar, primero este SQL en Supabase y después la web (la página nueva necesita las funciones nuevas).
+- `sql/bingo-3.sql`: el tercer cambio (YouTube). Cada canción puede llevar `y` (el vídeo) y `s` (el segundo de inicio). Se ponen en «Editar» la lista y se corrigen también jugando. Una lista se puede jugar con YouTube cuando todas sus canciones tienen vídeo.
+- El reproductor es el oficial de YouTube y se carga solo si se elige. Sus normas piden que se vea y que no se tape: por eso está fuera de `#app` y nada se pone encima.
 - `supabase.js` y `qr.js` (qrcode-generator, licencia MIT): librerías servidas desde aquí.
 - La web no usa la API de Spotify: sus normas no permiten hacer juegos con ella. Solo guarda el enlace de la lista para abrirla.
 - Las partidas sin usar se borran a los 3 días, al crear otra.

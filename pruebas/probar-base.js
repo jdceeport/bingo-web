@@ -20,7 +20,7 @@ const TODAS = [...Array(16).keys()];
 
   await caso('sin ser de la familia no se dirige nada, ni se ven las tablas', async () => {
     const { g } = await nueva(2);
-    for (const [fn, a] of [['bingo_listas_ver', {}], ['bingo_crear', { p_lista: 'x' }], ['bingo_dirige', { p_id: g.id }], ['bingo_empezar', { p_id: g.id }], ['bingo_suena', { p_id: g.id, p_cancion: 1, p_si: true }], ['bingo_terminar', { p_id: g.id }], ['bingo_otra', { p_id: g.id }], ['bingo_comprueba', { p_id: g.id, p_jugador: g.id, p_tipo: 'linea', p_vale: true }], ['bingo_repasa_', { p_id: g.id, p_aojo: true }], ['bingo_premia_', { p_id: g.id, p_nombre: 'J0', p_tipo: 'linea', p_aojo: true }], ['bingo_ver_', { p_id: g.id }], ['bingo_lista_borrar', { p_id: 'x' }]]) {
+    for (const [fn, a] of [['bingo_listas_ver', {}], ['bingo_crear', { p_lista: 'x' }], ['bingo_dirige', { p_id: g.id }], ['bingo_empezar', { p_id: g.id }], ['bingo_suena', { p_id: g.id, p_cancion: 1, p_si: true }], ['bingo_terminar', { p_id: g.id }], ['bingo_otra', { p_id: g.id }], ['bingo_comprueba', { p_id: g.id, p_jugador: g.id, p_tipo: 'linea', p_vale: true }], ['bingo_repasa_', { p_id: g.id, p_aojo: true }], ['bingo_inicio', { p_id: g.id, p_cancion: 0, p_s: 5 }], ['bingo_premia_', { p_id: g.id, p_nombre: 'J0', p_tipo: 'linea', p_aojo: true }], ['bingo_ver_', { p_id: g.id }], ['bingo_lista_borrar', { p_id: 'x' }]]) {
       await falla(N(fn, a), /permission denied/);
       await falla(llama('otro', fn, a), /Solo la familia|permission denied/);
     }
@@ -133,6 +133,18 @@ const TODAS = [...Array(16).keys()];
     const o = await F('bingo_otra', { p_id: g.id, p_lista: l2 }); assert.equal(o.ronda, 2); assert.equal(o.jugadores.length, 3); assert.equal(o.nombre_lista, 'Otra');
     assert(!('carton' in await N('bingo_mio', { p_clave: J[0] })));
     await F('bingo_empezar', { p_id: g.id }); const b = await N('bingo_mio', { p_clave: J[0] }); assert.notDeepEqual(a.carton, b.carton);
+  });
+  await caso('YouTube: el vídeo y el segundo se guardan limpios; se corrigen jugando y se quedan en la lista', async () => {
+    const y = i => 'vid_-' + String(i).padStart(6, '0');
+    const c = songs(22).map((x, i) => ({ ...x, y: y(i), s: 60 + i })); c[1].y = '"><script>'; c[2].s = 'abc'; c[3].s = -4; delete c[4].y;
+    const id = await F('bingo_lista_guardar', { p_id: null, p_nombre: 'YT', p_spotify: '', p_canciones: c }), lista = async () => (await F('bingo_listas_ver')).listas.find(x => x.id === id).canciones;
+    let l = await lista(); assert.deepEqual(l[0], { t: 'Canción 0', a: 'Grupo 0', y: y(0), s: 60 }); assert(!('y' in l[1]) && !('s' in l[1])); assert.equal(l[2].s, 0); assert.equal(l[3].s, 0); assert(!('y' in l[4]) && !('s' in l[4]));
+    const g = await F('bingo_crear', { p_lista: id });
+    await F('bingo_inicio', { p_id: g.id, p_cancion: 5, p_s: 83 }); assert.equal((await dirige(g)).canciones[5].s, 83); l = await lista(); assert.equal(l[5].s, 83); assert.equal(l[6].s, 66); assert.equal(l.length, 22);
+    await falla(F('bingo_inicio', { p_id: g.id, p_cancion: 4, p_s: 5 }), /no tiene vídeo/); await falla(F('bingo_inicio', { p_id: g.id, p_cancion: 99, p_s: 5 }), /no tiene vídeo/); await falla(F('bingo_inicio', { p_id: g.id, p_cancion: 5, p_s: -1 }), /no vale/);
+    // si en la lista se ha cambiado el vídeo mientras tanto, no se pisa
+    const n = (await lista()).map((x, i) => i === 5 ? { ...x, y: y(99), s: 10 } : x); await F('bingo_lista_guardar', { p_id: id, p_nombre: 'YT', p_spotify: '', p_canciones: n });
+    await F('bingo_inicio', { p_id: g.id, p_cancion: 5, p_s: 90 }); assert.equal((await lista())[5].s, 10);
   });
   const P = +process.argv[2] || 60;
   await caso(P + ' partidas enteras al azar: premios siempre al primero, empates incluidos', async () => {
