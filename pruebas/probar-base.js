@@ -20,7 +20,7 @@ const TODAS = [...Array(16).keys()];
 
   await caso('sin ser de la familia no se dirige nada, ni se ven las tablas', async () => {
     const { g } = await nueva(2);
-    for (const [fn, a] of [['bingo_listas_ver', {}], ['bingo_crear', { p_lista: 'x' }], ['bingo_dirige', { p_id: g.id }], ['bingo_empezar', { p_id: g.id }], ['bingo_suena', { p_id: g.id, p_cancion: 1, p_si: true }], ['bingo_terminar', { p_id: g.id }], ['bingo_otra', { p_id: g.id }], ['bingo_ver_', { p_id: g.id }], ['bingo_lista_borrar', { p_id: 'x' }]]) {
+    for (const [fn, a] of [['bingo_listas_ver', {}], ['bingo_crear', { p_lista: 'x' }], ['bingo_dirige', { p_id: g.id }], ['bingo_empezar', { p_id: g.id }], ['bingo_suena', { p_id: g.id, p_cancion: 1, p_si: true }], ['bingo_terminar', { p_id: g.id }], ['bingo_otra', { p_id: g.id }], ['bingo_comprueba', { p_id: g.id, p_jugador: g.id, p_tipo: 'linea', p_vale: true }], ['bingo_repasa_', { p_id: g.id, p_aojo: true }], ['bingo_premia_', { p_id: g.id, p_nombre: 'J0', p_tipo: 'linea', p_aojo: true }], ['bingo_ver_', { p_id: g.id }], ['bingo_lista_borrar', { p_id: 'x' }]]) {
       await falla(N(fn, a), /permission denied/);
       await falla(llama('otro', fn, a), /Solo la familia|permission denied/);
     }
@@ -64,21 +64,67 @@ const TODAS = [...Array(16).keys()];
     e = await F('bingo_suena', { p_id: g.id, p_cancion: c[4], p_si: true }); e = await F('bingo_suena', { p_id: g.id, p_cancion: c[4], p_si: false }); assert.equal(e.sonadas.length, 4);
     await falla(F('bingo_suena', { p_id: g.id, p_cancion: 99, p_si: true }), /no está en la lista/);
   });
-  await caso('cantar mal: espera a la siguiente canción; sin marcar no vale; línea tarde no vale', async () => {
-    const { g, J } = await nueva(2); await F('bingo_empezar', { p_id: g.id });
-    const m = await N('bingo_mio', { p_clave: J[0] }); const c = m.carton.map(x => idx(g, x));
-    for (const i of [0, 5, 10]) await F('bingo_suena', { p_id: g.id, p_cancion: c[i], p_si: true });
-    const canta = (k, t, q) => N('bingo_canta', { p_clave: J[k], p_tipo: t, p_marcas: q });
-    assert.equal((await canta(0, 'linea', [0, 5, 10, 15])).motivo, 'mal'); assert.equal((await canta(0, 'linea', [0, 5, 10, 15])).motivo, 'espera');
-    assert.equal((await N('bingo_mio', { p_clave: J[0] })).espera, true);
-    await F('bingo_suena', { p_id: g.id, p_cancion: c[15], p_si: true });
-    assert.equal((await N('bingo_mio', { p_clave: J[0] })).espera, false);
-    assert.equal((await canta(0, 'linea', [0, 5, 10])).motivo, 'mal');          // sonó, pero no la tenía marcada
-    const otra = g.canciones.map((_, i) => i).find(i => !c.includes(i));
-    await F('bingo_suena', { p_id: g.id, p_cancion: otra, p_si: true });
-    assert.equal((await canta(0, 'linea', [0, 5, 10, 15, 7])).ok, true);        // una marca de más no estropea la línea
-    for (let i = 0; i < 40; i++) if (i !== otra && !c.includes(i)) { await F('bingo_suena', { p_id: g.id, p_cancion: i, p_si: true }); break; }
-    assert.equal((await canta(1, 'linea', TODAS)).motivo, 'tarde');
+  const canta = (J, k, t, q) => N('bingo_canta', { p_clave: J[k], p_tipo: t, p_marcas: q });
+  const mio = (J, k) => N('bingo_mio', { p_clave: J[k] }), dirige = g => F('bingo_dirige', { p_id: g.id });
+  const suena = (g, i, si = true) => F('bingo_suena', { p_id: g.id, p_cancion: i, p_si: si });
+  const decide = (g, e, i, vale) => F('bingo_comprueba', { p_id: g.id, p_jugador: e.cantos[i].j, p_tipo: e.cantos[i].tipo, p_vale: vale });
+  const cartonDe = async (g, J, k) => (await mio(J, k)).carton.map(x => idx(g, x));
+  const pasa = s => db.exec("update bingo_jugadores set fallo_cuando = fallo_cuando - interval '" + s + " seconds'; update bingo_partidas set linea = jsonb_set(linea, '{en}', to_jsonb((linea->>'en')::timestamptz - interval '" + s + " seconds')) where linea ? 'en'");
+
+  await caso('línea sin ninguna canción apuntada (el fallo del 27 de diciembre): se enteran todos y quien dirige la da', async () => {
+    const { g, J } = await nueva(3); await F('bingo_empezar', { p_id: g.id }); const c = await cartonDe(g, J, 0);
+    assert.deepEqual(await canta(J, 0, 'linea', [4, 5, 6, 7]), { ok: false, motivo: 'comprobando' });
+    assert.equal((await canta(J, 0, 'linea', [4, 5, 6, 7])).motivo, 'comprobando');          // pulsar dos veces no la repite
+    for (const k of [0, 1, 2]) { const m = await mio(J, k); assert.deepEqual(m.cantos, [{ nombre: 'J0', tipo: 'linea' }]); assert.equal(m.linea, null); assert.equal(m.espera, false); }
+    let e = await dirige(g); assert.equal(e.cantos.length, 1); assert.deepEqual(e.cantos[0].c, c.slice(4, 8));
+    e = await decide(g, e, 0, true); assert.deepEqual(e.linea.ganadores, ['J0']); assert.equal(e.linea.aojo, true); assert.deepEqual(e.cantos, []); assert.deepEqual(e.sonadas, c.slice(4, 8));
+    for (const k of [0, 1, 2]) { const m = await mio(J, k); assert.deepEqual(m.linea.ganadores, ['J0']); assert.equal(m.estado, 'jugando'); assert.deepEqual(m.cantos, []); }
+    assert.equal((await canta(J, 0, 'linea', [4, 5, 6, 7])).ok, true); assert.deepEqual((await dirige(g)).linea.ganadores, ['J0']);   // línea repetida
+    // y la partida sigue hasta el bingo, también sin apuntar nada
+    assert.equal((await canta(J, 1, 'bingo', TODAS.slice(1))).motivo, 'mal');
+    assert.equal((await canta(J, 2, 'bingo', TODAS)).motivo, 'comprobando'); e = await dirige(g); assert.equal(e.cantos[0].c.length, 16);
+    e = await decide(g, e, 0, true); assert.deepEqual(e.bingo.ganadores, ['J2']); assert.deepEqual(e.linea.ganadores, ['J0']); assert.equal(e.jugadores[2].faltan, 0);
+    assert.deepEqual((await mio(J, 1)).bingo.ganadores, ['J2']);
+    await F('bingo_terminar', { p_id: g.id }); assert.equal((await mio(J, 2)).sonaron.length, 16);
+  });
+  await caso('dos cantan línea a la vez sin apuntar: empate; decidir dos veces no estropea nada', async () => {
+    const { g, J } = await nueva(3); await F('bingo_empezar', { p_id: g.id });
+    await Promise.all([canta(J, 0, 'linea', [0, 1, 2, 3]), canta(J, 1, 'linea', [0, 4, 8, 12])]);
+    const e = await dirige(g); assert.equal(e.cantos.length, 2);
+    await decide(g, e, 0, true); await decide(g, e, 0, true); let x = await decide(g, e, 1, true);
+    assert.deepEqual([...x.linea.ganadores].sort(), ['J0', 'J1']); assert.deepEqual(x.cantos, []); assert.equal(new Set(x.sonadas).size, x.sonadas.length);
+    x = await decide(g, e, 1, false); assert.deepEqual([...x.linea.ganadores].sort(), ['J0', 'J1']); assert(x.jugadores.every(j => j.falsas === 0));
+    assert.equal((await mio(J, 2)).linea_abierta, true); await pasa(121);                    // pasado el rato ya no es empate
+    assert.equal((await mio(J, 2)).linea_abierta, false); assert.equal((await canta(J, 2, 'linea', [0, 1, 2, 3])).motivo, 'tarde');
+  });
+  await caso('quien dirige dice que no vale: solo espera ese jugador, y no para siempre', async () => {
+    const { g, J } = await nueva(2); await F('bingo_empezar', { p_id: g.id }); await canta(J, 0, 'linea', [0, 1, 2, 3]);
+    const e = await decide(g, await dirige(g), 0, false); assert.equal(e.linea, null); assert.deepEqual(e.sonadas, []); assert.equal(e.jugadores[0].falsas, 1);
+    assert.equal((await mio(J, 0)).espera, true); assert.equal((await mio(J, 1)).espera, false); assert.equal((await canta(J, 0, 'linea', [0, 1, 2, 3])).motivo, 'espera');
+    await pasa(31); assert.equal((await mio(J, 0)).espera, false); assert.equal((await canta(J, 0, 'linea', [0, 1, 2, 3])).motivo, 'comprobando');
+  });
+  await caso('faltaba por apuntar la que está sonando: al apuntarla, la línea se da sola', async () => {
+    const { g, J } = await nueva(2); await F('bingo_empezar', { p_id: g.id }); const c = await cartonDe(g, J, 0);
+    for (const i of [0, 1, 2]) await suena(g, c[i]);
+    await canta(J, 0, 'linea', [0, 1, 2, 3]); assert.equal((await dirige(g)).linea, null);
+    const e = await suena(g, c[3]); assert.deepEqual(e.linea.ganadores, ['J0']); assert.equal(e.linea.n, 4); assert.equal(e.linea.aojo, false); assert.deepEqual(e.cantos, []);
+  });
+  await caso('si quien ha cantado se va, su canto desaparece; otra partida empieza limpia', async () => {
+    const { g, J } = await nueva(3); await F('bingo_empezar', { p_id: g.id });
+    await canta(J, 0, 'linea', [0, 1, 2, 3]); await canta(J, 1, 'linea', [0, 1, 2, 3]); await N('bingo_salir', { p_clave: J[0] });
+    assert.deepEqual((await dirige(g)).cantos.map(x => x.nombre), ['J1']); assert.deepEqual((await mio(J, 2)).cantos.map(x => x.nombre), ['J1']);
+    await F('bingo_terminar', { p_id: g.id }); assert.deepEqual((await mio(J, 1)).cantos, []);
+    await F('bingo_otra', { p_id: g.id }); const e = await F('bingo_empezar', { p_id: g.id }); assert.deepEqual(e.cantos, []); assert.equal(e.linea, null);
+  });
+  await caso('apuntando bien: sin marcar no vale, una marca de más no estropea, línea tarde no vale', async () => {
+    const { g, J } = await nueva(2); await F('bingo_empezar', { p_id: g.id }); const c = await cartonDe(g, J, 0);
+    for (const i of [0, 5, 10, 15]) await suena(g, c[i]);
+    assert.equal((await canta(J, 0, 'linea', [0, 5, 10])).motivo, 'mal');          // sonó, pero no la tenía marcada
+    assert.equal((await canta(J, 0, 'linea', [0, 5, 10, 15])).motivo, 'espera'); assert.equal((await mio(J, 0)).espera, true);
+    const libres = g.canciones.map((_, i) => i).filter(i => !c.includes(i));
+    await suena(g, libres[0]); assert.equal((await mio(J, 0)).espera, false);
+    assert.equal((await canta(J, 0, 'linea', [0, 5, 10, 15, 7])).ok, true);
+    await suena(g, libres[1]); assert.equal((await canta(J, 1, 'linea', TODAS)).motivo, 'tarde');
   });
   await caso('otra partida: mismos jugadores, cartones nuevos, y se puede cambiar de lista', async () => {
     const { g, J } = await nueva(3); await F('bingo_empezar', { p_id: g.id }); const a = await N('bingo_mio', { p_clave: J[0] });

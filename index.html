@@ -50,10 +50,17 @@ textarea{min-height:300px;line-height:1.6;resize:vertical}
 @keyframes sello{from{transform:rotate(var(--g)) scale(1.5);opacity:0}}
 .cantar{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cantar button{padding:17px 8px;font-size:20px;font-weight:900}
+.cantar{position:sticky;bottom:0;z-index:4;background:var(--tinta);margin:0 -16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.cantar .ya:not(:disabled){animation:late 1s ease-in-out infinite alternate}
+@keyframes late{to{box-shadow:0 0 0 5px #fff8;transform:scale(1.03)}}
+.canto{border:3px solid var(--sol);display:grid;gap:12px}
+.canto h2{font-size:23px}.canto ul{list-style:none;padding:0;max-height:38dvh;overflow:auto}
+.canto li{display:flex;gap:8px;line-height:1.25}.canto li i{font-style:normal;flex:none;width:22px}
+.canto button{padding:15px 10px}
 .info{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .info b{font-size:22px;font-variant-numeric:tabular-nums}
 .aviso{background:var(--tinta2);border-radius:12px;padding:11px 14px;font-size:15px}
-.aviso.bien{background:#176b50}.aviso.ojo{background:#8b1f41}
+.aviso.bien{background:#176b50}.aviso.ojo{background:#8b1f41}.aviso.sol{background:var(--sol);color:var(--letra)}
 /* dirigir */
 .qr{display:grid;gap:10px;justify-items:center;text-align:center}
 .qr svg{width:min(66vw,270px);height:auto;display:block}
@@ -138,9 +145,10 @@ function pregunta(txt, si, no) {
   });
 }
 function fiesta(t, quien) {
+  if (document.hidden) { fiesta.p = [t, quien]; return; }
   $('fiesta').innerHTML = '<div><b>' + esc(t) + '</b><p>' + esc(quien) + '</p></div>'; $('fiesta').className = 'on';
   if (navigator.vibrate) navigator.vibrate([120, 70, 120, 70, 260]);
-  var q = function () { $('fiesta').className = ''; }; $('fiesta').onclick = q; clearTimeout(fiesta.t); fiesta.t = setTimeout(q, 3200);
+  var q = function () { $('fiesta').className = ''; }; $('fiesta').onclick = q; clearTimeout(fiesta.t); fiesta.t = setTimeout(q, 4000);
 }
 /* Que no se apague la pantalla mientras se juega */
 var LUZ = null, QUIERO_LUZ = false;
@@ -161,12 +169,29 @@ function escucha(id, f) {
 }
 function calla() { clearInterval(RELOJ); if (CANAL) { if (LOCAL) CANAL.close(); else SB.removeChannel(CANAL); } CANAL = null; CANAL_ID = ''; REFRESCA = null; }
 function avisa() { if (!CANAL) return; if (LOCAL) CANAL.postMessage(1); else CANAL.send({ type: 'broadcast', event: 'c', payload: {} }); }
-document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (QUIERO_LUZ) luz(true); if (REFRESCA) REFRESCA(); } });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { if (fiesta.p) { fiesta.apply(null, fiesta.p); fiesta.p = null; } if (QUIERO_LUZ) luz(true); if (REFRESCA) REFRESCA(); } });
 window.addEventListener('online', function () { if (REFRESCA) REFRESCA(); });
 
 var BOLAS = '<div class="bolas" aria-hidden="true">' + [['B', '#e2315f'], ['I', '#ffc53d'], ['N', '#2fb78a'], ['G', '#5a8dff'], ['O', '#ff8a3d']].map(function (x) { return '<b style="--c:' + x[1] + '">' + x[0] + '</b>'; }).join('') + '</div>';
 var cab = function (t, atras) { return '<div class="cab">' + (atras ? '<button class="linea" data-ir="' + esc(atras) + '" aria-label="Volver">←</button>' : '') + '<h1>' + esc(t) + '</h1></div>'; };
 var error = function (e) { toast('⚠️ ' + (e.message || e)); };
+/* Quien dirige decide si vale una línea o un bingo con canciones sin apuntar */
+var loQue = function (tipo) { return tipo === 'linea' ? 'línea' : 'bingo'; };
+var nuevos = function (a, b) { return b.filter(function (x) { return !a.some(function (y) { return y.nombre === x.nombre && y.tipo === x.tipo; }); }); };
+function panelCantos(g) {
+  return g.cantos.map(function (k, i) {
+    var sin = k.c.filter(function (c) { return g.sonadas.indexOf(c) < 0; }), hay = k.c.length - sin.length;
+    return '<div class="papel canto" role="alert"><h2>' + esc(k.nombre) + ' canta ' + loQue(k.tipo) + '</h2><p>' + (hay ? (hay === 1 ? 'Una ya está apuntada. ' : hay + ' ya están apuntadas. ') : '') + (sin.length === 1 ? '¿Ha sonado esta?' : '¿Han sonado estas ' + sin.length + '?') + '</p><ul>' +
+      sin.map(function (c) { var x = g.canciones[c]; return '<li><i>🎵</i><span><b>' + esc(x.t) + '</b>' + (x.a ? ' <span class="sub">' + esc(x.a) + '</span>' : '') + '</span></li>'; }).join('') +
+      '</ul><div class="fila"><button class="linea crece" data-k="' + i + '" data-v="">No, no vale</button><button class="pri crece" data-k="' + i + '" data-v="1">Sí, ¡' + loQue(k.tipo) + '!</button></div></div>';
+  }).join('');
+}
+function ponCantos(g, envia) {
+  APP.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () {
+    var k = g.cantos[+b.dataset.k]; APP.querySelectorAll('[data-k]').forEach(function (x) { x.disabled = true; });
+    envia('bingo_comprueba', { p_id: g.id, p_jugador: k.j, p_tipo: k.tipo, p_vale: !!b.dataset.v }).then(function (ok) { if (ok === false) APP.querySelectorAll('[data-k]').forEach(function (x) { x.disabled = false; }); });
+  }; });
+}
 var VER = 0;                 // cada pantalla tiene su turno: lo que llega tarde de otra pantalla se ignora
 function pinta(h) { APP.innerHTML = h; }
 APP.addEventListener('click', function (e) { var b = e.target.closest('[data-ir]'); if (b) ir(b.dataset.ir); });
@@ -185,7 +210,7 @@ function portada() {
 function entra(c) { history.pushState(null, '', location.pathname + '?p=' + encodeURIComponent(c)); ruta(); }
 
 /* ===================== Jugar ===================== */
-var J = null, MIO = null, MARCAS = [], MIO_TXT = '';
+var J = null, MIO = null, MARCAS = [], MIO_TXT = '', DIRIJO = null, PIDO = 0, VISTO = 0;   // DIRIJO: la partida, si este móvil también la dirige
 function pideNombre(cod) {
   pinta('<div class="portada">' + BOLAS + '<h1>¡Vamos a jugar!</h1><p class="sub">Partida ' + esc(cod) + '</p></div>' +
     '<form class="papel" id="fNom"><label for="iNom">¿Cómo te llamas?</label><input id="iNom" maxlength="20" autocomplete="given-name" value="' + esc(lee('nombre') || '') + '"><button class="pri ancho" style="margin-top:12px">Quiero mi cartón</button><p class="mal" id="mNom" style="margin-top:10px" role="alert"></p></form>' +
@@ -198,27 +223,34 @@ function pideNombre(cod) {
   };
 }
 async function jugar(cod, v) {
-  J = lee('jugador'); MIO = null; MIO_TXT = '';
+  J = lee('jugador'); MIO = null; MIO_TXT = ''; DIRIJO = null;
   if (!J || J.codigo !== cod) return pideNombre(cod);
   pinta('<p class="sub">Buscando tu cartón…</p>'); luz(true);
   var trae = async function () {
+    var turno = ++PIDO;
     try {
-      var m = await rpc('bingo_mio', { p_clave: J.clave }); if (v !== VER) return;
+      var m = await rpc('bingo_mio', { p_clave: J.clave }), d = null; if (v !== VER) return;
+      if (m && m.cantos.length && lee('dirige') === m.partida) { try { d = await rpc('bingo_dirige', { p_id: m.partida }); } catch (e) {} if (v !== VER) return; }
+      if (turno < VISTO) return; VISTO = turno;          // una respuesta vieja que llega tarde no pisa a la nueva
       if (!m) { calla(); luz(false); pon('jugador', null); if (MIO) toast('Ya no estás en esa partida'); return pideNombre(cod); }
-      escucha(m.partida, trae); llega(m);
+      escucha(m.partida, trae); llega(m, d);
     } catch (e) { if (v !== VER) return; if (!MIO) { pinta(cab('Bingo musical') + '<p class="aviso ojo">' + esc(e.message) + '</p><button class="pri" id="bR">Reintentar</button>'); $('bR').onclick = trae; } else error(e); }
   };
   await trae();
 }
-function llega(m) {
-  var antes = MIO, t = JSON.stringify(m); if (t === MIO_TXT) return;
-  MIO = m; MIO_TXT = t;
+function llega(m, d) {
+  var antes = MIO, t = JSON.stringify([m, d && d.cantos, d && d.sonadas]); if (t === MIO_TXT) return;
+  MIO = m; MIO_TXT = t; DIRIJO = d;
   var clave = m.partida + ':' + m.ronda, g = lee('marcas'); MARCAS = g && g.clave === clave ? g.m : [];
-  if (antes && antes.ronda === m.ronda) ['linea', 'bingo'].forEach(function (k) {
-    var a = antes[k] ? antes[k].ganadores : [], n = m[k] ? m[k].ganadores.filter(function (x) { return a.indexOf(x) < 0 && x !== m.nombre; }) : [];
-    if (n.length) fiesta(k === 'linea' ? '¡LÍNEA!' : '¡BINGO!', nombres(n));
-  });
   pintaMio();
+  if (antes && antes.ronda === m.ronda) {
+    nuevos(antes.cantos, m.cantos).forEach(function (k) { fiesta(k.tipo === 'linea' ? '¿LÍNEA?' : '¿BINGO?', k.nombre === m.nombre ? '¡Has cantado ' + loQue(k.tipo) + '! Quien dirige lo está comprobando' : k.nombre + ' ha cantado ' + loQue(k.tipo) + '. Vamos a comprobarlo'); });
+    ['linea', 'bingo'].forEach(function (k) {
+      var a = antes[k] ? antes[k].ganadores : [], n = m[k] ? m[k].ganadores.filter(function (x) { return a.indexOf(x) < 0; }) : [];
+      if (n.length) fiesta(k === 'linea' ? '¡LÍNEA!' : '¡BINGO!', m[k].ganadores.length === 1 && n[0] === m.nombre ? (k === 'linea' ? '¡Es tuya, ' : '¡Es tuyo, ') + m.nombre + '!' : (m[k].ganadores.length > 1 ? 'Empate de ' : 'De ') + nombres(m[k].ganadores) + (k === 'linea' ? '. ¡Seguimos hasta el bingo!' : ''));
+    });
+    if (m.estado === 'jugando') nuevos(m.cantos, antes.cantos).forEach(function (k) { if (!m[k.tipo] || m[k.tipo].ganadores.indexOf(k.nombre) < 0) toast(k.nombre === m.nombre ? 'No vale: alguna canción no ha sonado' : 'No vale ' + (k.tipo === 'linea' ? 'la línea' : 'el bingo') + ' de ' + k.nombre + '. ¡Seguimos!'); });
+  }
 }
 function marca(i) {
   var k = MARCAS.indexOf(i); if (k < 0) MARCAS.push(i); else MARCAS.splice(k, 1);
@@ -229,24 +261,25 @@ function marca(i) {
 function botones() {
   if (!$('bL')) return;
   var hay = LINEAS.some(function (l) { return l.every(function (x) { return MARCAS.indexOf(x) >= 0; }); });
-  $('bL').disabled = !hay || MIO.espera || !!(MIO.linea && MIO.linea.n !== MIO.n) || !!(MIO.linea && MIO.linea.ganadores.indexOf(MIO.nombre) >= 0);
-  $('bB').disabled = MARCAS.length < 16 || MIO.espera || !!(MIO.bingo && MIO.bingo.ganadores.indexOf(MIO.nombre) >= 0);
+  var puedo = function (k) { return !MIO.espera && MIO[k === 'linea' ? 'linea_abierta' : 'bingo_abierto'] && !(MIO[k] && MIO[k].ganadores.indexOf(MIO.nombre) >= 0) && !MIO.cantos.some(function (x) { return x.nombre === MIO.nombre && x.tipo === k; }); };
+  $('bL').disabled = !hay || !puedo('linea'); $('bB').disabled = MARCAS.length < 16 || !puedo('bingo');
+  $('bL').classList.toggle('ya', hay); $('bB').classList.toggle('ya', MARCAS.length === 16);      // ¡que se note que ya la puede cantar!
+  $('bL').textContent = MIO.linea && !MIO.linea_abierta ? 'Línea ya dada' : '¡Línea!';
 }
 async function canta(tipo) {
   $('bL').disabled = $('bB').disabled = true; var v = VER;
   try {
     var r = await rpc('bingo_canta', { p_clave: J.clave, p_tipo: tipo, p_marcas: MARCAS }); avisa(); if (v !== VER) return;
-    if (r.ok) fiesta(tipo === 'linea' ? '¡LÍNEA!' : '¡BINGO!', (tipo === 'linea' ? '¡Es tuya, ' : '¡Es tuyo, ') + MIO.nombre + '!');
-    else toast({ mal: 'Falsa alarma: algo no cuadra. Espera a la siguiente canción', espera: 'Espera a la siguiente canción', tarde: 'Se te han adelantado', parada: 'La partida está parada' }[r.motivo]);
-    if (REFRESCA) REFRESCA();
+    if (!r.ok && r.motivo !== 'comprobando') toast({ mal: 'Falsa alarma: algo no cuadra. Espera un poco', espera: 'Espera un poco antes de volver a cantar', tarde: 'Se te han adelantado', parada: 'La partida está parada' }[r.motivo] || 'No ha podido ser');
+    if (REFRESCA) await REFRESCA();                      // la celebración sale en «llega», igual para todos
   } catch (e) { error(e); }
   botones();
 }
 /* Una palabra larga («Groenlandia») se encoge un poco en vez de partirse */
 var cabe = function (s, n) { return Math.max(.72, Math.min(1, n / Math.max.apply(null, String(s).split(/[\s-]+/).map(function (p) { return p.length || 1; })))).toFixed(2); };
 var premios = function (m) {
-  return (m.linea ? '<p class="aviso bien">Línea: <b>' + esc(nombres(m.linea.ganadores)) + '</b>, con ' + m.linea.n + ' canciones</p>' : '') +
-    (m.bingo ? '<p class="aviso bien">Bingo: <b>' + esc(nombres(m.bingo.ganadores)) + '</b>, con ' + m.bingo.n + ' canciones</p>' : '');
+  var p = function (t, x) { return x ? '<p class="aviso bien">' + t + ': <b>' + esc(nombres(x.ganadores)) + '</b>' + (x.aojo ? '' : ', con ' + x.n + ' canciones') + '</p>' : ''; };
+  return p('Línea', m.linea) + p('Bingo', m.bingo);
 };
 function pintaMio() {
   var m = MIO, fin = m.estado === 'fin';
@@ -254,21 +287,23 @@ function pintaMio() {
     pinta('<div class="portada">' + BOLAS + '<h1>Ya estás dentro, ' + esc(m.nombre) + '</h1><p class="sub">Tu cartón sale en cuanto empiece la partida.<br>Deja esta pantalla abierta.</p></div>' +
       '<div class="papel"><b>' + esc(m.nombre_lista) + '</b><p class="sub">' + m.total + ' canciones · código ' + esc(m.codigo) + '</p></div>' +
       '<div><p class="sub" style="margin-bottom:8px">Jugadores (' + m.jugadores.length + ')</p><div class="gente">' + m.jugadores.map(function (n) { return '<span>' + esc(n) + '</span>'; }).join('') + '</div></div>' +
-      '<button class="linea" id="bSal">Salir de la partida</button>');
+      (lee('dirige') === m.partida ? '<button class="pri" data-ir="#dirigir/' + m.partida + '">Volver a dirigir</button>' : '') + '<button class="linea" id="bSal">Salir de la partida</button>');
     $('bSal').onclick = sal; return;
   }
   if (!m.carton) { pinta(cab('Bingo musical') + '<p class="aviso">Esta partida ya ha empezado. Entrarás en la siguiente.</p>'); return; }
-  pinta('<div class="info"><span><b>' + m.n + '</b> <span class="sub">' + (m.n === 1 ? 'canción ha sonado' : 'canciones han sonado') + '</span></span><span class="sub">' + esc(m.nombre) + '</span></div>' +
-    (fin ? (m.bingo || m.linea ? premios(m) : '<p class="aviso">Partida terminada sin premios.</p>') :
-      m.espera ? '<p class="aviso ojo">Falsa alarma. Podrás volver a cantar cuando suene la siguiente.</p>' :
-      m.bingo || m.linea ? premios(m) : '<p class="aviso">Toca las canciones que reconozcas.</p>') +
+  pinta('<div class="info"><span>' + (m.n ? '<b>' + m.n + '</b> <span class="sub">' + (m.n === 1 ? 'canción apuntada' : 'canciones apuntadas') + '</span>' : '<b>Tu cartón</b>') + '</span><span class="sub">' + esc(m.nombre) + '</span>' + (lee('dirige') === m.partida ? '<button class="linea" data-ir="#dirigir/' + m.partida + '">Dirigir</button>' : '') + '</div>' +
+    (DIRIJO && !fin ? panelCantos(DIRIJO) : m.cantos.map(function (k) { return '<p class="aviso sol"><b>' + (k.nombre === m.nombre ? 'Has' : esc(k.nombre) + ' ha') + ' cantado ' + loQue(k.tipo) + '.</b> Quien dirige lo está comprobando…</p>'; }).join('')) +
+    premios(m) + (fin && !m.bingo && !m.linea ? '<p class="aviso">Partida terminada sin premios.</p>' : '') +
+    (fin ? '' : m.espera ? '<p class="aviso ojo">Falsa alarma. Podrás volver a cantar en unos segundos.</p>' :
+      m.bingo || m.cantos.length ? '' : m.linea ? '<p class="aviso">¡Ahora, a por el bingo!</p>' : '<p class="aviso">Toca las canciones que reconozcas. Con 4 en raya, pulsa «¡Línea!».</p>') +
     '<div class="carton">' + m.carton.map(function (c, i) {
       var x = MARCAS.indexOf(i) >= 0, s = fin && m.sonaron.indexOf(i) >= 0;
-      return '<button class="cas' + (x ? ' m' : '') + (fin && x && !s ? ' no' : '') + (s ? ' si' : '') + '" style="--g:' + (i * 47 % 40 - 20) + 'deg;--f:' + cabe(c.t, 10.2) + ';--h:' + cabe(c.a, 13) + '" data-c="' + i + '" aria-pressed="' + x + '" lang="es"><span class="t">' + esc(c.t) + '</span>' + (c.a ? '<span class="a">' + esc(c.a) + '</span>' : '') + '</button>';
+      return '<button class="cas' + (x ? ' m' : '') + (fin && x && !s ? ' no' : '') + (s ? ' si' : '') + '" style="--g:' + (i * 47 % 40 - 20) + 'deg;--f:' + cabe(c.t, 9.4) + ';--h:' + cabe(c.a, 13) + '" data-c="' + i + '" aria-pressed="' + x + '" lang="es"><span class="t">' + esc(c.t) + '</span>' + (c.a ? '<span class="a">' + esc(c.a) + '</span>' : '') + '</button>';
     }).join('') + '</div>' +
-    (fin ? '<p class="sub">En verde, las que sonaron. En gris, las que marcaste sin que sonaran.</p><details class="papel"><summary>Todo lo que ha sonado</summary><ol>' + m.orden.map(function (c) { return '<li>' + esc(c.t) + (c.a ? ' <span class="sub">' + esc(c.a) + '</span>' : '') + '</li>'; }).join('') + '</ol></details><p class="aviso">Si hay otra partida, tu cartón nuevo saldrá aquí solo.</p><button class="linea" id="bSal">Salir</button>'
+    (fin ? '<p class="sub">En verde, las que se apuntaron como sonadas. En gris, las que marcaste y no se apuntaron.</p><details class="papel"><summary>Todo lo que ha sonado</summary><ol>' + m.orden.map(function (c) { return '<li>' + esc(c.t) + (c.a ? ' <span class="sub">' + esc(c.a) + '</span>' : '') + '</li>'; }).join('') + '</ol></details><p class="aviso">Si hay otra partida, tu cartón nuevo saldrá aquí solo.</p><button class="linea" id="bSal">Salir</button>'
          : '<div class="cantar"><button class="sol" id="bL">¡Línea!</button><button class="pri" id="bB">¡Bingo!</button></div>'));
   if (fin) { $('bSal').onclick = sal; return; }
+  if (DIRIJO) ponCantos(DIRIJO, async function (fn, a) { try { await rpc(fn, a); avisa(); if (REFRESCA) await REFRESCA(); return true; } catch (e) { error(e); return false; } });
   APP.querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () { marca(+b.dataset.c); }; });
   $('bL').onclick = function () { canta('linea'); }; $('bB').onclick = function () { canta('bingo'); }; botones();
 }
@@ -370,11 +405,13 @@ async function dirigir(id, v) {
 }
 function nueva(g) {
   var a = G, t = JSON.stringify(g); if (t === G_TXT) return;
+  pon('dirige', g.id); var canta = !!a && !!G_TXT && a.ronda === g.ronda && nuevos(a.cantos, g.cantos).length > 0;
   if (a && G_TXT && a.ronda === g.ronda) {
-    ['linea', 'bingo'].forEach(function (k) { var x = a[k] ? a[k].ganadores : [], n = g[k] ? g[k].ganadores.filter(function (y) { return x.indexOf(y) < 0; }) : []; if (n.length) fiesta(k === 'linea' ? '¡LÍNEA!' : '¡BINGO!', nombres(n) + (n.length > 1 ? ' · comprobado, empate' : ' · comprobado')); });
+    ['linea', 'bingo'].forEach(function (k) { var x = a[k] ? a[k].ganadores : [], n = g[k] ? g[k].ganadores.filter(function (y) { return x.indexOf(y) < 0; }) : []; if (n.length) fiesta(k === 'linea' ? '¡LÍNEA!' : '¡BINGO!', nombres(g[k].ganadores) + (g[k].ganadores.length > 1 ? ' · comprobado, empate' : ' · comprobado') + (k === 'linea' ? '. ¡Seguimos hasta el bingo!' : '')); });
     g.jugadores.forEach(function (j) { var y = a.jugadores.find(function (x) { return x.id === j.id; }); if (y && j.falsas > y.falsas) toast('Falsa alarma de ' + j.nombre); });
   }
   G = g; G_TXT = t; pintaG();
+  if (canta) { scrollTo(0, 0); if (navigator.vibrate) navigator.vibrate([200, 80, 200]); }
 }
 async function manda(fn, args) { try { var g = await rpc(fn, args); avisa(); if (G && g && g.id === G.id) nueva(g); return true; } catch (e) { error(e); return false; } }
 var enlace = function () { return location.origin + location.pathname + '?p=' + G.codigo; };
@@ -388,7 +425,7 @@ function pintaEspera() {
   pinta(cab(G.nombre_lista, '#listas') +
     '<div class="papel qr">' + qrSvg(enlace()) + '<div class="cod">' + esc(G.codigo) + '</div><p class="sub">Escanead el QR con la cámara del móvil</p><button class="linea" id="bC">Enviar el enlace</button></div>' +
     '<div><p class="sub" style="margin-bottom:8px">' + (n ? 'Jugadores: ' + n + ' de 10' : 'Esperando a los jugadores (de 2 a 10)') + '</p><div class="gente">' + G.jugadores.map(function (j) { return '<span><i class="pto' + (j.conectado ? '' : ' off') + '"></i>' + esc(j.nombre) + '<button data-q="' + j.id + '" aria-label="Quitar a ' + esc(j.nombre) + '">✕</button></span>'; }).join('') + '</div></div>' +
-    '<div class="aviso"><b>Antes de empezar</b><ol><li>Conecta el móvil al altavoz.</li><li>' + spoti() + ' y ponla en aleatorio, sin darle todavía a sonar.</li><li>Pulsa «Empezar» y después pon la música.</li></ol><p class="sub" style="margin-top:6px">Con ' + G.canciones.length + ' canciones, el bingo suele salir hacia la ' + c.b + '.</p></div>' +
+    '<div class="aviso"><b>Antes de empezar</b><ol><li>Conecta el móvil al altavoz.</li><li>' + spoti() + ' y ponla en aleatorio, sin darle todavía a sonar.</li><li>Pulsa «Empezar» y después pon la música.</li><li>Ve tocando en la lista cada canción que suene. Si se te pasa alguna, no importa: te preguntaré cuando alguien cante.</li></ol><p class="sub" style="margin-top:6px">Con ' + G.canciones.length + ' canciones, el bingo suele salir hacia la ' + c.b + '.</p></div>' +
     '<button class="pri ancho" id="bE" style="padding:17px;font-size:19px"' + (n < 2 ? ' disabled' : '') + '>' + (n < 2 ? 'Faltan jugadores' : 'Empezar con ' + n + ' jugadores') + '</button>');
   $('bE').onclick = function () { this.disabled = true; var b = this; manda('bingo_empezar', { p_id: G.id }).then(function (ok) { if (!ok) b.disabled = false; }); };
   $('bC').onclick = async function () { try { if (navigator.share) await navigator.share({ title: 'Bingo musical', text: 'Entra en la partida de bingo musical:', url: enlace() }); else { await navigator.clipboard.writeText(enlace()); toast('Enlace copiado'); } } catch (e) {} };
@@ -397,15 +434,15 @@ function pintaEspera() {
 function ponQuitar() { APP.querySelectorAll('[data-q]').forEach(function (b) { b.onclick = async function () { var j = G.jugadores.find(function (x) { return x.id === b.dataset.q; }); if (j && await pregunta('¿Quitar a ' + j.nombre + ' de la partida?', 'Quitar')) manda('bingo_quitar_jugador', { p_id: G.id, p_jugador: j.id }); }; }); }
 function pintaJuego() {
   var y = scrollY, foco = document.activeElement && document.activeElement.id === 'iB', son = G.sonadas, u = son[son.length - 1], c = G.canciones;
-  pinta('<div class="cab"><button class="linea" data-ir="#listas" aria-label="Volver">←</button><h1>' + esc(G.nombre_lista) + '</h1><button class="linea" id="bT">Terminar</button></div>' +
-    '<div class="pega"><div class="ult">' + (u === undefined ? '<span class="num">0</span><div class="q"><b>Pon la música</b><span class="sub">Toca abajo la canción que suene</span></div>' :
+  pinta('<div class="cab"><button class="linea" data-ir="#listas" aria-label="Volver">←</button><h1>' + esc(G.nombre_lista) + '</h1>' + ((lee('jugador') || {}).codigo === G.codigo ? '<button class="linea" id="bM">Mi cartón</button>' : '') + '<button class="linea" id="bT">Terminar</button></div>' + panelCantos(G) +
+    '<div class="pega"><div class="ult">' + (u === undefined ? '<span class="num">0</span><div class="q"><b>Pon la música</b><span class="sub">Toca abajo cada canción que suene</span></div>' :
       '<span class="num">' + son.length + '</span><div class="q"><b>' + esc(c[u].t) + '</b><span class="sub">' + esc(c[u].a) + '</span></div>' + (G.bingo || G.linea && G.linea.n >= son.length ? '' : '<button id="bD">Deshacer</button>')) + '</div>' +
       (G.bingo ? '' : '<input id="iB" type="search" placeholder="Buscar canción o artista" autocomplete="off" aria-label="Buscar canción o artista" value="' + esc(BUSCA) + '">') + '</div>' +
     premios(G) +
     (G.bingo ? '<button class="pri ancho" id="bV" style="padding:17px;font-size:19px">Ver el resultado</button><p class="sub">Si alguien más tiene bingo con esta misma canción, que lo cante antes: cuenta como empate.</p>' : '') +
-    '<div><p class="sub" style="margin-bottom:6px">Cuántas le faltan a cada uno para el bingo</p><div class="gente mini">' + G.jugadores.map(function (j) { return '<span class="' + (j.faltan <= 1 ? 'uno' : '') + '"><i class="pto' + (j.conectado ? '' : ' off') + '"></i>' + esc(j.nombre) + ' <b>' + j.faltan + '</b></span>'; }).join('') + '</div></div>' +
+    (!son.length ? '' : '<div><p class="sub" style="margin-bottom:6px">Cuántas le faltan a cada uno para el bingo, según lo apuntado</p><div class="gente mini">' + G.jugadores.map(function (j) { return '<span class="' + (j.faltan <= 1 ? 'uno' : '') + '"><i class="pto' + (j.conectado ? '' : ' off') + '"></i>' + esc(j.nombre) + ' <b>' + j.faltan + '</b></span>'; }).join('') + '</div></div>') +
     (G.bingo ? '' : '<div class="can" id="can"></div>') + '<details id="dY"' + (pintaJuego.ab ? ' open' : '') + '><summary>Ya han sonado (' + son.length + ')</summary><div class="can">' + son.slice().reverse().map(function (i) { return '<button class="ya" data-ya="' + i + '">' + esc(c[i].t) + '<small>' + esc(c[i].a) + '</small></button>'; }).join('') + '</div></details>');
-  pintaCan(); scrollTo(0, y);
+  pintaCan(); scrollTo(0, y); ponCantos(G, manda); if ($('bM')) $('bM').onclick = function () { entra(G.codigo); };
   $('dY').ontoggle = function () { pintaJuego.ab = this.open; };
   if ($('iB')) { $('iB').oninput = function () { BUSCA = this.value; pintaCan(); }; if (foco) { $('iB').focus(); $('iB').setSelectionRange(BUSCA.length, BUSCA.length); } }
   if ($('bD')) $('bD').onclick = function () { suena(u, false); };

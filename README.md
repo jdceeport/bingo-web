@@ -11,6 +11,7 @@ La música suena aparte (la app de Spotify, YouTube, un CD…), en un altavoz. E
 
 - `index.html`: toda la web. No hay que construir nada.
 - `sql/bingo.sql`: las tablas `bingo_*` y las funciones con las reglas, en Supabase (proyecto «mis-tareas»). Las tablas están cerradas; solo se entra por las funciones. A un jugador no se le dice qué ha sonado hasta que acaba la partida.
+- `sql/bingo-2.sql`: el segundo cambio, que va después. Si alguien canta con canciones sin apuntar, no se rechaza: se avisa a todos y quien dirige dice si vale. Para publicar, primero este SQL en Supabase y después la web (la página nueva necesita las funciones nuevas).
 - `supabase.js` y `qr.js` (qrcode-generator, licencia MIT): librerías servidas desde aquí.
 - La web no usa la API de Spotify: sus normas no permiten hacer juegos con ella. Solo guarda el enlace de la lista para abrirla.
 - Las partidas sin usar se borran a los 3 días, al crear otra.
